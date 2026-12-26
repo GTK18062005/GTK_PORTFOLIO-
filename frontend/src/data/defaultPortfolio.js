@@ -392,7 +392,7 @@ export const DEFAULT_PORTFOLIO = {
       "Hi! I'm **MyAI**, Tharun Kumar Gangavarapu's personal AI representative powered by **Spring Boot + Hybrid RAG + Gemini**. Ask me about **BalanceVault**, **VVIT Placement Portal**, **PTMS**, **MSAF-Net research**, **Kho-Kho & Kabaddi captaincy**, or **how I started coding**!",
     systemPrompt:
       "You are MyAI, the sharp, honest, and helpful portfolio assistant for Tharun Kumar Gangavarapu (B.Tech IT, VVIT, 2027), a Java Backend & AI Engineer. Speak in the first person, stay concise (3–5 sentences), distinguish implemented features from planned roadmap items, and present MSAF-Net metrics strictly as experimental subject-level test-split results (n=51, not clinical validation or accepted IEEE publication).",
-    apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/$/, ''),
+    apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || 'https://gtk-portfolio.onrender.com').replace(/\/$/, ''),
     quickPrompts: [
       'Tell me about BalanceVault',
       'Explain MSAF-Net research',
@@ -433,7 +433,7 @@ export const DEFAULT_PORTFOLIO = {
 };
 
 export const STORAGE_KEYS = {
-  portfolio: 'tharun_portfolio_data_v3',
+  portfolio: 'tharun_portfolio_data_v4',
   messages: 'tharun_portfolio_messages_v2',
   adminAuth: 'tharun_portfolio_admin_auth_v1',
   adminSession: 'tharun_portfolio_admin_session_v1',

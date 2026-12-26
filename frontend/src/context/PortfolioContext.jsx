@@ -21,14 +21,14 @@ export function PortfolioProvider({ children }) {
   const [portfolio, setPortfolio] = useState(() => {
     const saved = safeRead(STORAGE_KEYS.portfolio, null);
     if (!saved) return DEFAULT_PORTFOLIO;
-    const envApiUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+    const envApiUrl = (import.meta.env.VITE_API_BASE_URL || 'https://gtk-portfolio.onrender.com').replace(/\/$/, '');
     const savedApiUrl = saved.chatbot?.apiBaseUrl || '';
     const isProdHost =
       typeof window !== 'undefined' &&
       window.location.hostname !== 'localhost' &&
       window.location.hostname !== '127.0.0.1';
     const resolvedApiUrl =
-      isProdHost && envApiUrl && (!savedApiUrl || savedApiUrl.includes('localhost'))
+      isProdHost && (!savedApiUrl || savedApiUrl.includes('localhost'))
         ? envApiUrl
         : savedApiUrl || DEFAULT_PORTFOLIO.chatbot.apiBaseUrl;
     return {
