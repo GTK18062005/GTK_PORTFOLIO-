@@ -28,5 +28,5 @@ services:
       - key: MAIL_TO
         sync: false
       - key: ALLOWED_ORIGINS
-        value: http://localhost:5173,https://*.vercel.app
+        value: http://localhost:5173,https://*.vercel.app,https://*.netlify.app
 
