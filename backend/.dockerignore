@@ -1,0 +1,12 @@
+target/
+.env
+.env.*
+!.env.example
+*.log
+*.cmd
+*.ps1
+.git/
+.gitignore
+.idea/
+.vscode/
+

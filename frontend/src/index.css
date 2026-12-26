@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+:root {
+  --accent: #ff4d24;
+  --accent-bright: #ff6b3d;
+  --accent-deep: #d93214;
+  --accent-rgb: 255, 77, 36;
+  --bg-primary: #050505;
+  --bg-surface: #0b0b0c;
+  --bg-card: rgba(16, 13, 12, 0.72);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-accent: rgba(var(--accent-rgb), 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-primary);
+  color: #f5f5f5;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-primary);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+.font-display {
+  font-family: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  letter-spacing: 0.015em;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Subtle obsidian grid + atmospheric glow matching the reference design */
+.bg-obsidian-grid {
+  background-color: #050505;
+  background-image:
+    radial-gradient(circle at 72% 42%, rgba(var(--accent-rgb), 0.14) 0%, rgba(var(--accent-rgb), 0.04) 24%, transparent 52%),
+    radial-gradient(circle at 18% 72%, rgba(var(--accent-rgb), 0.08) 0%, transparent 45%),
+    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+}
+
+.glass-panel {
+  background: linear-gradient(145deg, rgba(20, 15, 14, 0.78), rgba(10, 9, 9, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.glass-panel-accent {
+  background: linear-gradient(145deg, rgba(26, 14, 11, 0.8), rgba(10, 9, 9, 0.86));
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  box-shadow: 0 0 28px rgba(var(--accent-rgb), 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.text-accent-gradient {
+  background: linear-gradient(95deg, var(--accent-bright) 0%, var(--accent) 52%, var(--accent-deep) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn-accent-glow {
+  background: linear-gradient(135deg, var(--accent-bright) 0%, var(--accent) 55%, var(--accent-deep) 100%);
+  box-shadow: 0 0 26px rgba(var(--accent-rgb), 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.btn-accent-glow:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 36px rgba(var(--accent-rgb), 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  filter: brightness(1.06);
+}
+
+/* Halo ring behind hero portrait */
+.hero-halo-ring {
+  border-radius: 9999px;
+  border: 2px solid rgba(var(--accent-rgb), 0.85);
+  box-shadow:
+    0 0 28px rgba(var(--accent-rgb), 0.65),
+    0 0 70px rgba(var(--accent-rgb), 0.28),
+    inset 0 0 36px rgba(var(--accent-rgb), 0.22);
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.12) 0%, rgba(var(--accent-rgb), 0.03) 48%, transparent 72%);
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #070707;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--accent-rgb), 0.65);
+}
+
+/* Smooth float animation for hero cards */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-float-1 {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-float-2 {
+  animation: floatSlow 6.6s ease-in-out 0.9s infinite;
+}
+
+.animate-float-3 {
+  animation: floatSlow 6.0s ease-in-out 1.8s infinite;
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.018);
+  }
+}
+
+.animate-halo-pulse {
+  animation: pulseRing 5s ease-in-out infinite;
+}
+
+@keyframes scrollWheel {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+
+.animate-scroll-wheel {
+  animation: scrollWheel 1.8s ease-in-out infinite;
+}
+

@@ -1,0 +1,219 @@
+[
+  {
+    "id": "profile-overview",
+    "category": "profile",
+    "title": "Personal Profile & Professional Summary",
+    "metadata": {
+      "person": "Tharun Kumar Gangavarapu",
+      "headline": "Java Backend & AI Engineer",
+      "career_stage": "Fresher / Undergraduate",
+      "last_verified": "2026-12-26"
+    },
+    "content": "My name is Tharun Kumar Gangavarapu. I am an Information Technology undergraduate at Vasireddy Venkatadri Institute of Technology (VVIT), India, with an expected graduation year of 2027. I position myself as a Java Backend & AI Engineer, building reliable backend systems and intelligent AI-powered applications. I am a quick learner who enjoys taking ownership of projects and turning practical problems into working software. I speak English and Telugu. My primary interests are Java, Spring Boot, REST APIs, authentication and authorization, database management, microservices, RAG, LLMs, and Deep Learning."
+  },
+  {
+    "id": "coding-journey",
+    "category": "coding_journey",
+    "title": "How I Started Coding & Learning Mindset",
+    "metadata": {
+      "topic": "origin_story",
+      "first_language": "C",
+      "last_verified": "2026-12-26"
+    },
+    "content": "I am a quick learner who prefers learning by building real projects. I started my coding journey with the C programming language right after completing my Intermediate education and before starting my B.Tech degree at VVIT. Starting early with C built my programming fundamentals, which helped me transition smoothly into Java, Python, SQL, Spring Boot backend development, and modern AI technologies during college."
+  },
+  {
+    "id": "leadership-sports",
+    "category": "leadership_sports",
+    "title": "Sports, Captaincy & Leadership",
+    "metadata": {
+      "sports": "Kho-Kho, Kabaddi",
+      "roles": "School Team Captain (Kho-Kho & Kabaddi), VVIT University Kho-Kho Captain",
+      "last_verified": "2026-12-26"
+    },
+    "content": "Beyond software development, I am an active sports person with strong leadership experience. During my school days, I served as the team captain for both the Kho-Kho and Kabaddi teams. At Vasireddy Venkatadri Institute of Technology (VVIT), I serve as the Kho-Kho captain. Captaining sports teams has strengthened my teamwork, communication under pressure, discipline, quick decision-making, and ownership mindset."
+  },
+  {
+    "id": "education",
+    "category": "education",
+    "title": "Education History",
+    "metadata": {
+      "institution": "Vasireddy Venkatadri Institute of Technology (VVIT)",
+      "degree": "B.Tech - Information Technology",
+      "graduation_year": "2027",
+      "last_verified": "2026-12-26"
+    },
+    "content": "I am pursuing a Bachelor of Technology (B.Tech) in Information Technology at Vasireddy Venkatadri Institute of Technology (VVIT), Guntur, Andhra Pradesh, from 2023 to 2027. Earlier, I completed my Intermediate education (Andhra Pradesh Board of Intermediate Education, 2021–2023) at Narayana Junior College, Guntur, and my Secondary School Education (2020–2021) at Bhashyam, Guntur. My core academic interests include Software Engineering, DBMS, Data Structures & Algorithms, Computer Networks, Operating Systems, AI, and Machine Learning."
+  },
+  {
+    "id": "skills-tech",
+    "category": "skills",
+    "title": "Technical Skills",
+    "metadata": {
+      "primary_stack": "Java, Spring Boot, REST APIs, PostgreSQL, MySQL, React.js",
+      "last_verified": "2026-12-26"
+    },
+    "content": "Backend development: Java, Spring Boot, Spring MVC, Spring Security, Hibernate, Spring Data JPA, REST APIs, JWT, Microservices (Spring Cloud, API Gateway, Eureka, OpenFeign), Maven. AI and machine learning: Python, PyTorch, retrieval-augmented generation (RAG), large language models (LLMs), Spring AI, LangChain, FAISS, Hugging Face, Ollama, OpenCV. Databases: PostgreSQL, MySQL, MongoDB, Redis, SQL. Frontend: React.js, JavaScript, HTML5, CSS3, Vite, Tailwind CSS, Bootstrap. Tools and platforms: Git, GitHub, Docker, Postman, Eclipse, IntelliJ IDEA, VS Code, AWS fundamentals. Note: these reflect technologies included in my project work and active learning rather than claiming equal expert depth across every tool."
+  },
+  {
+    "id": "project-balancevault",
+    "category": "project",
+    "title": "BalanceVault – Financial Ledger & Transaction Engine",
+    "metadata": {
+      "project_name": "BalanceVault",
+      "featured": "true",
+      "technology_stack": "Java, Spring Boot, Spring Security, JWT, Spring Data JPA, Hibernate, PostgreSQL, Redis, React, Vite, Docker, Docker Compose, Flyway, Nginx",
+      "repository_url": "https://github.com/GTK18062005/Ledger",
+      "last_verified": "2026-12-26"
+    },
+    "content": "BalanceVault is a featured backend/fintech engineering project designed around double-entry accounting principles, secure account transfers, and reliable transaction processing. Documented features include double-entry ledger accounting, deposits/withdrawals/account-to-account transfers, idempotent transaction processing with SHA-256 request fingerprints and DB uniqueness constraints, concurrency-safe handling via PostgreSQL locking, deterministic lock ordering to help prevent deadlocks, JWT authentication & RBAC, Redis sliding-window rate limiting, account freezing/suspension, audit logging, and append-only ledger protections. The repository README reports 46 passing automated tests (including PostgreSQL integration and concurrency scenarios — repository-reported, not independently re-run). Stack: Java, Spring Boot, Spring Security, JWT, JPA/Hibernate, PostgreSQL, Redis, React, Vite, Docker Compose, Flyway, Nginx. GitHub: https://github.com/GTK18062005/Ledger"
+  },
+  {
+    "id": "project-vvit-placement",
+    "category": "project",
+    "title": "VVIT Placement Management Portal",
+    "metadata": {
+      "project_name": "VVIT Placement Management Portal",
+      "featured": "true",
+      "technology_stack": "Java 21, Spring Boot 3.2.5, Spring Security, React 19, Vite, Tailwind CSS, MySQL 8, JWT, Docker, Nginx, Apache POI, OpenPDF, OpenCV, Tess4J, PDFBox",
+      "repository_url": "https://github.com/GTK18062005/Alumni-Placement-Management-System",
+      "last_verified": "2026-12-26"
+    },
+    "content": "The VVIT Placement Management Portal is a featured full-stack application connecting students, alumni, administrators, and recruiters through a centralized recruitment workflow. Documented features include student registration, profile & academic management, resume uploads, job discovery & status tracking, alumni registration & job posting, admin verification & moderation, OCR-assisted alumni document verification, resume skill extraction & job-skill matching/eligibility scoring, and report/document exports. Stack: Java 21, Spring Boot 3.2.5, Spring Security, React 19, Vite, Tailwind CSS, MySQL 8, JWT, Docker, Nginx, Apache POI, OpenPDF, OpenCV, Tess4J, PDFBox. GitHub: https://github.com/GTK18062005/Alumni-Placement-Management-System"
+  },
+  {
+    "id": "project-ems",
+    "category": "project",
+    "title": "Employee Management System",
+    "metadata": {
+      "project_name": "Employee Management System",
+      "featured": "true",
+      "technology_stack": "Java 21, Spring Boot, Spring Security, Spring Data JPA, Hibernate, PostgreSQL, React 19, Vite, Maven",
+      "repository_url": "https://github.com/GTK18062005/employeemanagement",
+      "last_verified": "2026-12-26"
+    },
+    "content": "The Employee Management System is a featured full-stack enterprise-style application with role-specific workflows for ADMIN, PROJECT_MANAGER, and EMPLOYEE roles. Documented features include JWT authentication & role-based authorization, employee CRUD operations, project/team management & assignments, attendance tracking, leave request approval/rejection, salary management, parking allocation, role dashboards with protected React routes, and DTO validation/exception handling. Stack: Java 21, Spring Boot, Spring Security, Spring Data JPA, Hibernate, PostgreSQL, React 19, Vite, Maven. GitHub: https://github.com/GTK18062005/employeemanagement"
+  },
+  {
+    "id": "project-ptms",
+    "category": "project",
+    "title": "PTMS – Parent Teacher Management System",
+    "metadata": {
+      "project_name": "PTMS",
+      "featured": "true",
+      "technology_stack": "Java 21, Spring Boot 3.1.5, Spring Cloud, Spring Data JPA, Netflix Eureka, OpenFeign, MySQL, React, React Router, Axios, Bootstrap",
+      "repository_url": "https://github.com/GTK18062005/ptms",
+      "frontend_url": "https://github.com/GTK18062005/ptmsfrontend",
+      "last_verified": "2026-12-26"
+    },
+    "content": "PTMS (Parent Teacher Management System) is a featured microservices-oriented education platform supporting communication and academic workflows among administrators, teachers, students, and parents. Documented modules include authentication & user management services, student/teacher/parent modules, academic & subject management, daily attendance tracking, examination marks & teacher remarks, student performance reporting, API Gateway routing, Netflix Eureka service discovery, and inter-service communication with OpenFeign. Stack: Java 21, Spring Boot 3.1.5, Spring Cloud, JPA, Eureka, OpenFeign, MySQL, React, React Router, Axios, Bootstrap. Backend GitHub: https://github.com/GTK18062005/ptms | Frontend GitHub: https://github.com/GTK18062005/ptmsfrontend. Planned future extensions include RAG-based Q&A and AI quiz generation (not yet completed)."
+  },
+  {
+    "id": "project-excel-automation",
+    "category": "project",
+    "title": "AI Excel Report Automation",
+    "metadata": {
+      "project_name": "AI Excel Report Automation",
+      "featured": "true",
+      "technology_stack": "AI-assisted workflow automation (confirm exact libraries in repo)",
+      "repository_url": "https://github.com/GTK18062005/ai-excel-report-automation",
+      "last_verified": "2026-12-26"
+    },
+    "content": "AI Excel Report Automation is a featured AI-assisted automation project born from a real-world need to reduce repetitive spreadsheet work for a family member. Documented features include natural-language workflow instructions, workflow generation & validation, automated Excel report generation, summary generation, and chart creation. Note on accuracy: the exact frameworks, model provider, and Excel library should be confirmed from the repository source code before claiming specific libraries. GitHub: https://github.com/GTK18062005/ai-excel-report-automation"
+  },
+  {
+    "id": "research-msaf-net",
+    "category": "research",
+    "title": "MSAF-Net – Alzheimer's Progression Prediction Research",
+    "metadata": {
+      "project_name": "MSAF-Net",
+      "featured": "true",
+      "metrics_type": "experimental_test_split",
+      "technology_stack": "Python, PyTorch, 3D CNN, CBAM, MRI, FDG-PET, Clinical Covariates, ADNI",
+      "publication_status": "IEEE Conference target (not confirmed accepted or published)",
+      "last_verified": "2026-12-26"
+    },
+    "content": "MSAF-Net (Tri-Modal 3D Multi-Scale Attention Fusion for Predicting MCI-to-Alzheimer's Conversion under Subject-Level Evaluation) is my deep learning research project predicting conversion from stable MCI (sMCI) to progressive MCI (pMCI) using MRI, FDG-PET, and clinical covariates on an ADNI-derived dataset. Architecture components include 3D multi-scale feature extraction (dilation rates 1, 2, 3), Convolutional Block Attention Module (CBAM), attention-based feature fusion, and clinical feature integration via a gating mechanism. Experimental results reported on the stated sMCI-vs-pMCI subject-level test split (n=51): 80.39% accuracy, 80.20% macro F1-score, and 88.12% AUROC (~3.349M params). Important: these are experimental research results, NOT clinically validated diagnostic performance, and IEEE conference submission is a goal rather than a confirmed publication."
+  },
+  {
+    "id": "project-sketch-converter",
+    "category": "project",
+    "title": "Sketch Converter – Computer Vision Application",
+    "metadata": {
+      "project_name": "Sketch Converter",
+      "featured": "false",
+      "technology_stack": "Java 17, Spring Boot 3.2.0, OpenCV 4.12.0, Maven, Docker",
+      "repository_url": "https://github.com/GTK18062005/sketch-converter-backend",
+      "last_verified": "2026-12-26"
+    },
+    "content": "Sketch Converter is a backend computer vision REST API that transforms uploaded images into artistic styles using OpenCV (not a trained deep learning model). Documented features include pencil sketch conversion, watercolor & oil-painting effects, charcoal & artistic sketch effects, vintage & sepia effects, and blur-size/contrast adjustments. Stack: Java 17, Spring Boot 3.2.0, OpenCV 4.12.0, Maven, Docker. GitHub: https://github.com/GTK18062005/sketch-converter-backend"
+  },
+  {
+    "id": "project-first-microservice",
+    "category": "project",
+    "title": "First Microservice Project",
+    "metadata": {
+      "project_name": "First Microservice Project",
+      "featured": "false",
+      "technology_stack": "Java 21, Spring Boot, Spring MVC, Spring Data JPA, Spring Cloud OpenFeign, H2, Maven",
+      "repository_url": "https://github.com/GTK18062005/First-Microservice-Project",
+      "last_verified": "2026-12-26"
+    },
+    "content": "First Microservice Project is a learning-oriented microservices repository separating Employee, Address, and Course functionality into individual services with separate H2 databases, CRUD REST APIs, synchronous inter-service communication using Spring Cloud OpenFeign, and combined service responses. Stack: Java 21, Spring Boot, Spring MVC, Spring Data JPA, Spring Cloud OpenFeign, H2, Maven. GitHub: https://github.com/GTK18062005/First-Microservice-Project"
+  },
+  {
+    "id": "additional-projects",
+    "category": "additional_projects",
+    "title": "Other GitHub Repositories & Smaller Projects",
+    "metadata": {
+      "github_profile": "https://github.com/GTK18062005",
+      "last_verified": "2026-12-26"
+    },
+    "content": "Additional repositories on my GitHub (https://github.com/GTK18062005) include: Weather App (openweather), Image Generator (imagegenerator), Resume Converter (resumeconverter), Simple Calculator (Simplecalculator), To-do Frontend & Backend (todo-frontend, todo-backend), ACM Website (acm-website), and ATS Resume Calculator (ats-resume-calculator-frontend and ats-resume-calculator-backend)."
+  },
+  {
+    "id": "achievements-hackathons",
+    "category": "achievements",
+    "title": "Hackathons, Coding Platforms & Smart Interviews",
+    "metadata": {
+      "codechef_solved": "500+",
+      "smart_coder_rank": "11940/61368",
+      "last_verified": "2026-12-26"
+    },
+    "content": "Key achievements: (1) Smart India Hackathon (SIH) — served as team leader for a five-member team working on a multilingual AI healthcare chatbot concept; selected at college level. (2) Competitive Programming & DSA — solved 500+ coding problems on CodeChef and actively practice on LeetCode, HackerRank, and GeeksforGeeks. (3) Smart Interviews 'Smart Coder' Silver Certified (2026) with Global Rank 11940/61368. (4) Involved in ACM student technical community activities at VVIT."
+  },
+  {
+    "id": "certifications",
+    "category": "certifications",
+    "title": "Certifications",
+    "metadata": {
+      "count": "7",
+      "last_verified": "2026-12-26"
+    },
+    "content": "My documented certifications and learning credentials include: Java and C Programming (CodeTantra), Java (Infosys Springboard), SQL (HackerRank), Python (HackerRank), Java (HackerRank), Java Programming (NPTEL), and Python Programming (NPTEL). Certificate URLs, credential IDs, and issue dates are not yet attached in the knowledge base."
+  },
+  {
+    "id": "career-contact",
+    "category": "career_contact",
+    "title": "Career Interests, Work Status & Contact Details",
+    "metadata": {
+      "email": "tharunkumargangavarapu@gmail.com",
+      "phone": "+91 7032955480",
+      "github": "https://github.com/GTK18062005",
+      "linkedin": "https://www.linkedin.com/in/tharun-kumar-gangavarapu",
+      "last_verified": "2026-12-26"
+    },
+    "content": "I am a fresher / undergraduate seeking entry-level and internship roles: Java Developer, Java Backend Developer, Spring Boot Developer, Backend Software Engineer, Software Development Engineer (entry level), Graduate Engineer Trainee (GET), Java/Backend Developer Intern, and Full-Stack Developer (Java + React). Preferred locations: Hyderabad, Chennai, Vijayawada / Andhra Pradesh, and remote opportunities in India. I do not list confirmed full-time employment history yet (AWS internship details will be added shortly). Contact me via email at tharunkumargangavarapu@gmail.com, phone +91 7032955480, GitHub https://github.com/GTK18062005, or LinkedIn https://www.linkedin.com/in/tharun-kumar-gangavarapu."
+  },
+  {
+    "id": "faq-best-projects",
+    "category": "faq",
+    "title": "FAQ: Strongest Backend & Full-Stack Projects",
+    "metadata": {
+      "topic": "recruiter_faq",
+      "last_verified": "2026-12-26"
+    },
+    "content": "Q: Which project best demonstrates backend engineering? A: BalanceVault (https://github.com/GTK18062005/Ledger) is my strongest backend example because it documents double-entry accounting, SHA-256 idempotency, PostgreSQL concurrency locking, JWT/RBAC, Redis sliding-window rate limiting, and audit protections. Q: Which projects demonstrate full-stack development? A: The VVIT Placement Management Portal and Employee Management System both combine React frontends with Java/Spring Boot backends. Q: What demonstrates microservices? A: PTMS (with API Gateway, Eureka, OpenFeign, MySQL) and First Microservice Project."
+  }
+]
+

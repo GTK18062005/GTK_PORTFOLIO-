@@ -1,0 +1,44 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: portfolio-chatbot-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:default}
+  # Loads backend/.env natively during local development (ignored when missing in production)
+  config:
+    import: optional:file:.env[.properties]
+  # Disable DataSource/JPA unless the `supabase` profile is active
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 6000
+          timeout: 6000
+          writetimeout: 6000
+
+chatbot:
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    interactions-url: ${GEMINI_INTERACTIONS_URL:https://generativelanguage.googleapis.com/v1beta/interactions}
+    model: ${GEMINI_CHAT_MODEL:gemini-3.1-flash-lite}
+    embedding-model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+  openai:
+    api-key: ${OPENAI_API_KEY:}
+    model: ${OPENAI_MODEL:gpt-4o-mini}
+  mail:
+    to: ${MAIL_TO:${MAIL_USERNAME:}}
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:3000,https://*.vercel.app}
