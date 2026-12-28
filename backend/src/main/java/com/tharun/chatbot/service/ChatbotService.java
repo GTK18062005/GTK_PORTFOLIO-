@@ -107,7 +107,9 @@ public class ChatbotService {
         info.put("provider", getActiveProvider());
         info.put("rag", ragService.getStats());
         info.put("supabaseConnected", isSupabaseActive());
-        info.put("smtpConfigured", emailEscalationService != null && emailEscalationService.isConfigured());
+        info.put("smtpConfigured", emailEscalationService != null && emailEscalationService.isSmtpConfigured());
+        info.put("mailConfigured", emailEscalationService != null && emailEscalationService.isConfigured());
+        info.put("mailProvider", emailEscalationService != null ? emailEscalationService.getActiveProvider() : "none");
         info.put("totalConversations", totalServed.get());
         info.put("storedLogs", getRecentHistory().size());
         info.put("unansweredCount", getUnansweredQuestions().stream().filter(u -> "pending".equals(u.status())).count());

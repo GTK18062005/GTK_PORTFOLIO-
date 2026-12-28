@@ -125,7 +125,7 @@ export async function sendEmailEscalation({ apiBaseUrl = '', name, email, subjec
   const endpoint = base ? `${base}/api/chat/escalate` : '/api/chat/escalate';
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -133,10 +133,33 @@ export async function sendEmailEscalation({ apiBaseUrl = '', name, email, subjec
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (!res.ok) return { sent: false };
-    return await res.json();
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok) {
+      return {
+        sent: false,
+        provider: data?.provider || 'unknown',
+        autoReplySent: false,
+        message: data?.message || `Email request failed (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      sent: Boolean(data?.sent),
+      provider: data?.provider || 'unknown',
+      autoReplySent: Boolean(data?.autoReplySent),
+      message: data?.message || '',
+    };
   } catch {
-    return { sent: false };
+    return {
+      sent: false,
+      provider: 'offline',
+      autoReplySent: false,
+      message: 'Could not reach email service right now.',
+    };
   }
 }
 

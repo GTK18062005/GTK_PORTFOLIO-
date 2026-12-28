@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { ACCENT_PRESETS } from '../data/defaultPortfolio';
-import { apiClearChatHistory, apiReindexRag } from '../services/apiClient';
+import { apiClearChatHistory, apiReindexRag, apiTestMail } from '../services/apiClient';
 import {
   checkBackendHealth,
   fetchBackendChatHistory,
@@ -232,10 +232,13 @@ export default function AdminPortal() {
     online: false,
     provider: 'checking',
     supabaseConnected: false,
+    mailConfigured: false,
+    mailProvider: 'checking',
     databaseTables: null,
   });
   const [backendLogs, setBackendLogs] = useState([]);
   const [reindexMsg, setReindexMsg] = useState(null);
+  const [mailTestMsg, setMailTestMsg] = useState(null);
 
   // Draft states for explicit DB save buttons
   const [profileDraft, setProfileDraft] = useState(() => buildProfileDraft(portfolio));
@@ -1020,7 +1023,7 @@ export default function AdminPortal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[1200px] h-[92vh] max-h-[850px] rounded-2xl border border-white/12 bg-[#08080a] overflow-hidden flex flex-col shadow-[0_30px_90px_rgba(0,0,0,0.9)]"
+            className="w-full max-w-[1200px] h-[94dvh] sm:h-[90dvh] max-h-[860px] rounded-2xl border border-white/12 bg-[#08080a] overflow-hidden flex flex-col shadow-[0_30px_90px_rgba(0,0,0,0.9)]"
           >
             {/* Top Bar */}
             <div className="px-5 py-3.5 border-b border-white/10 bg-[#0b0b0d] flex items-center justify-between gap-3 shrink-0">
@@ -1245,7 +1248,7 @@ export default function AdminPortal() {
                 </aside>
 
                 {/* Tab Body */}
-                <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
+                <div className="flex-1 overflow-y-auto p-3.5 sm:p-7 space-y-6">
                   {/* Global Sync Error Callout */}
                   {syncStatus === 'error' && syncError && (
                     <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/35 text-xs text-red-200 flex items-center justify-between gap-3">
@@ -1285,9 +1288,9 @@ export default function AdminPortal() {
                       </div>
 
                       <div className="glass-panel-accent rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3.5">
+                        <div className="flex items-center gap-3.5 min-w-0">
                           <div
-                            className={`w-11 h-11 rounded-xl flex items-center justify-center border ${
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center border shrink-0 ${
                               backendHealth.online
                                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                                 : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
@@ -1299,7 +1302,7 @@ export default function AdminPortal() {
                               <WifiOff className="w-5 h-5" />
                             )}
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-sm font-semibold text-white">
                               Backend API &amp; PostgreSQL:{' '}
                               <span
@@ -1312,23 +1315,68 @@ export default function AdminPortal() {
                             </p>
                             <p className="font-mono-tech text-[11px] text-white/55 mt-0.5 break-all">
                               {apiBaseUrl} · Database:{' '}
-                              {backendHealth.supabaseConnected ? 'Connected' : 'Checking'}
+                              {backendHealth.supabaseConnected ? 'Connected' : 'Checking'} · Mail:{' '}
+                              <span className={backendHealth.mailConfigured ? 'text-emerald-300' : 'text-amber-300'}>
+                                {backendHealth.mailProvider || 'checking'}
+                              </span>
                             </p>
                           </div>
                         </div>
-                        <button
-                          onClick={refreshAllAdminData}
-                          disabled={busyKey === 'refresh-all'}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 bg-black/40 hover:border-[var(--accent)] text-xs text-white/85 cursor-pointer shrink-0 disabled:opacity-60"
-                        >
-                          <RefreshCw
-                            className={`w-3.5 h-3.5 ${
-                              busyKey === 'refresh-all' ? 'animate-spin' : ''
-                            }`}
-                          />
-                          Refresh DB
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              setBusyKey('mail-test');
+                              setMailTestMsg(null);
+                              const res = await apiTestMail(apiBaseUrl);
+                              setBusyKey('');
+                              if (res.ok && res.data?.sent) {
+                                setMailTestMsg({
+                                  type: 'success',
+                                  text: `Test email sent via ${res.data.provider}! Check your inbox.`,
+                                });
+                                notify(`Test email delivered via ${res.data.provider}!`);
+                              } else {
+                                const msg = res.data?.message || res.error || 'Test email failed.';
+                                setMailTestMsg({ type: 'error', text: msg });
+                                notify(msg, 'error');
+                              }
+                            }}
+                            disabled={busyKey === 'mail-test'}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[rgba(var(--accent-rgb),0.4)] bg-[rgba(var(--accent-rgb),0.1)] hover:bg-[rgba(var(--accent-rgb),0.2)] text-xs text-[var(--accent-bright)] cursor-pointer shrink-0 disabled:opacity-60"
+                          >
+                            {busyKey === 'mail-test' ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Mail className="w-3.5 h-3.5" />
+                            )}
+                            {busyKey === 'mail-test' ? 'Sending...' : 'Test Email'}
+                          </button>
+                          <button
+                            onClick={refreshAllAdminData}
+                            disabled={busyKey === 'refresh-all'}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 bg-black/40 hover:border-[var(--accent)] text-xs text-white/85 cursor-pointer shrink-0 disabled:opacity-60"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${
+                                busyKey === 'refresh-all' ? 'animate-spin' : ''
+                              }`}
+                            />
+                            Refresh DB
+                          </button>
+                        </div>
                       </div>
+
+                      {mailTestMsg && (
+                        <div
+                          className={`px-4 py-3 rounded-xl text-xs border ${
+                            mailTestMsg.type === 'success'
+                              ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
+                              : 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+                          }`}
+                        >
+                          {mailTestMsg.text}
+                        </div>
+                      )}
 
                       {backendHealth.databaseTables && (
                         <div className="glass-panel rounded-2xl p-5 space-y-3">

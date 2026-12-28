@@ -161,20 +161,22 @@ export default function PortfolioSections() {
       return;
     }
     setSubmitting(true);
-    const dbRes = await submitContactDb({
-      name: formState.name.trim(),
-      email: formState.email.trim(),
-      subject: formState.subject.trim() || 'Portfolio Inquiry',
-      body: formState.body.trim(),
-    });
-    const emailRes = await sendEmailEscalation({
-      apiBaseUrl,
-      name: formState.name.trim(),
-      email: formState.email.trim(),
-      subject: formState.subject.trim() || 'Portfolio Inquiry',
-      message: formState.body.trim(),
-      sessionId: 'contact-form',
-    });
+    const [dbRes, emailRes] = await Promise.all([
+      submitContactDb({
+        name: formState.name.trim(),
+        email: formState.email.trim(),
+        subject: formState.subject.trim() || 'Portfolio Inquiry',
+        body: formState.body.trim(),
+      }),
+      sendEmailEscalation({
+        apiBaseUrl,
+        name: formState.name.trim(),
+        email: formState.email.trim(),
+        subject: formState.subject.trim() || 'Portfolio Inquiry',
+        message: formState.body.trim(),
+        sessionId: 'contact-form',
+      }),
+    ]);
     setSubmitting(false);
 
     if (dbRes?.ok || emailRes?.sent) {
@@ -182,8 +184,10 @@ export default function PortfolioSections() {
       setFormStatus({
         type: 'success',
         text: emailRes?.sent
-          ? 'Message saved to database & emailed directly!'
-          : 'Message saved to the database Inbox!',
+          ? emailRes?.autoReplySent
+            ? 'Message saved & emailed! Check your inbox for a confirmation.'
+            : 'Message saved to database & emailed directly!'
+          : 'Message saved to the database Inbox! (Direct email alert is currently unavailable.)',
       });
     } else {
       setFormStatus({
@@ -191,15 +195,15 @@ export default function PortfolioSections() {
         text: dbRes?.error || 'Could not send message right now. Please email directly.',
       });
     }
-    setTimeout(() => setFormStatus(null), 6000);
+    setTimeout(() => setFormStatus(null), 6500);
   };
 
   return (
     <div className="bg-[#050505] relative">
       {/* ─── ABOUT SECTION ─────────────────────────────────────────────── */}
-      <section id="about" className="py-24 border-t border-white/[0.06] relative">
-        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+      <section id="about" className="py-16 sm:py-20 lg:py-24 border-t border-white/[0.06] relative">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -207,7 +211,7 @@ export default function PortfolioSections() {
               className="lg:col-span-5"
             >
               <SectionEyebrow number="01" label="ABOUT ME" />
-              <h2 className="font-display text-3xl sm:text-5xl uppercase leading-[0.98] text-white">
+              <h2 className="font-display text-[2rem] sm:text-5xl uppercase leading-[0.98] text-white break-words">
                 {portfolio.about.heading}
               </h2>
               <p className="mt-5 font-mono-tech text-[13px] leading-relaxed text-white/65">
@@ -301,12 +305,12 @@ export default function PortfolioSections() {
       </section>
 
       {/* ─── WORK / PROJECTS SECTION (Server Pagination + Search) ──────── */}
-      <section id="work" className="py-24 border-t border-white/[0.06] relative">
-        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12">
+      <section id="work" className="py-16 sm:py-20 lg:py-24 border-t border-white/[0.06] relative">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-12">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
             <div>
               <SectionEyebrow number="02" label="FEATURED PROJECTS & RESEARCH" />
-              <h2 className="font-display text-3xl sm:text-5xl uppercase text-white">
+              <h2 className="font-display text-[2rem] sm:text-5xl uppercase text-white leading-[0.98] break-words">
                 SYSTEMS BUILT FOR <span className="text-accent-gradient">REAL PROBLEMS</span>
               </h2>
             </div>
@@ -541,9 +545,9 @@ export default function PortfolioSections() {
                     rel="noreferrer"
                     className="glass-panel rounded-xl p-4 hover:border-[rgba(var(--accent-rgb),0.4)] transition-colors block"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 sm:gap-2">
                       <h4 className="text-sm font-semibold text-white">{ap.title}</h4>
-                      <span className="font-mono-tech text-[10px] text-[var(--accent-bright)] shrink-0">
+                      <span className="font-mono-tech text-[10px] text-[var(--accent-bright)] sm:shrink-0">
                         {ap.tech}
                       </span>
                     </div>
@@ -557,11 +561,11 @@ export default function PortfolioSections() {
       </section>
 
       {/* ─── SKILLS SECTION ────────────────────────────────────────────── */}
-      <section id="skills" className="py-24 border-t border-white/[0.06] relative">
-        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12">
-          <div className="mb-12">
+      <section id="skills" className="py-16 sm:py-20 lg:py-24 border-t border-white/[0.06] relative">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-12">
+          <div className="mb-10 sm:mb-12">
             <SectionEyebrow number="03" label="CAPABILITIES" />
-            <h2 className="font-display text-3xl sm:text-5xl uppercase text-white">
+            <h2 className="font-display text-[2rem] sm:text-5xl uppercase text-white leading-[0.98]">
               TECHNICAL <span className="text-accent-gradient">SKILLS</span>
             </h2>
             <p className="mt-2 font-mono-tech text-[11px] text-white/45">
@@ -616,25 +620,25 @@ export default function PortfolioSections() {
       </section>
 
       {/* ─── EXPERIENCE & EDUCATION TIMELINE ───────────────────────────── */}
-      <section id="experience" className="py-24 border-t border-white/[0.06] relative">
-        <div className="max-w-[1100px] mx-auto px-5 sm:px-8 lg:px-12">
-          <div className="mb-12">
+      <section id="experience" className="py-16 sm:py-20 lg:py-24 border-t border-white/[0.06] relative">
+        <div className="max-w-[1100px] mx-auto px-4 sm:px-8 lg:px-12">
+          <div className="mb-10 sm:mb-12">
             <SectionEyebrow number="04" label="JOURNEY" />
-            <h2 className="font-display text-3xl sm:text-5xl uppercase text-white">
+            <h2 className="font-display text-[2rem] sm:text-5xl uppercase text-white leading-[0.98]">
               EXPERIENCE &amp; <span className="text-accent-gradient">EDUCATION</span>
             </h2>
           </div>
 
-          <div className="relative pl-6 sm:pl-10 space-y-8 before:content-[''] before:absolute before:left-[7px] sm:before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-gradient-to-b before:from-[var(--accent)] before:via-[var(--accent)]/40 before:to-transparent">
+          <div className="relative pl-5 sm:pl-10 space-y-6 sm:space-y-8 before:content-[''] before:absolute before:left-[6px] sm:before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-gradient-to-b before:from-[var(--accent)] before:via-[var(--accent)]/40 before:to-transparent">
             {portfolio.experience.map((exp) => (
               <motion.div
                 key={exp.id}
                 initial={{ opacity: 0, x: -16 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
-                className="relative glass-panel rounded-2xl p-6 sm:p-7 hover:border-[rgba(var(--accent-rgb),0.4)] transition-colors"
+                className="relative glass-panel rounded-2xl p-4 sm:p-7 hover:border-[rgba(var(--accent-rgb),0.4)] transition-colors"
               >
-                <span className="absolute -left-[25px] sm:-left-[37px] top-7 w-3.5 h-3.5 rounded-full bg-[var(--accent)] ring-4 ring-[#050505] shadow-[0_0_16px_rgba(var(--accent-rgb),0.9)]" />
+                <span className="absolute -left-[21px] sm:-left-[37px] top-6 sm:top-7 w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-[var(--accent)] ring-4 ring-[#050505] shadow-[0_0_16px_rgba(var(--accent-rgb),0.9)]" />
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                   <div>
                     <h3 className="font-display text-2xl uppercase tracking-wide text-white">
@@ -699,7 +703,7 @@ export default function PortfolioSections() {
               )}
 
               {portfolio.certifications?.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {portfolio.certifications.map((cert) => {
                     const inner = (
                       <>
@@ -739,13 +743,13 @@ export default function PortfolioSections() {
       </section>
 
       {/* ─── CONTACT SECTION ───────────────────────────────────────────── */}
-      <section id="contact" className="py-24 border-t border-white/[0.06] relative">
-        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+      <section id="contact" className="py-16 sm:py-20 lg:py-24 border-t border-white/[0.06] relative">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
             <div className="lg:col-span-5 space-y-5">
               <div>
                 <SectionEyebrow number="06" label="GET IN TOUCH" />
-                <h2 className="font-display text-4xl sm:text-5xl uppercase leading-[0.96] text-white">
+                <h2 className="font-display text-[2.2rem] sm:text-5xl uppercase leading-[0.96] text-white">
                   LET&apos;S BUILD SOMETHING <span className="text-accent-gradient">BOLD.</span>
                 </h2>
                 <p className="mt-4 font-mono-tech text-[13px] leading-relaxed text-white/60">
@@ -753,8 +757,8 @@ export default function PortfolioSections() {
                 </p>
               </div>
 
-              <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 rounded-xl bg-[rgba(var(--accent-rgb),0.14)] border border-[rgba(var(--accent-rgb),0.3)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
                     <Mail className="w-4 h-4" />
                   </div>
@@ -762,7 +766,7 @@ export default function PortfolioSections() {
                     <p className="text-[10px] font-mono-tech uppercase tracking-widest text-white/45">
                       Email
                     </p>
-                    <p className="text-xs sm:text-sm font-medium text-white truncate">
+                    <p className="text-xs sm:text-sm font-medium text-white break-all">
                       {portfolio.socials.email}
                     </p>
                   </div>
@@ -786,8 +790,8 @@ export default function PortfolioSections() {
               </div>
 
               {portfolio.socials.phone && (
-                <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-xl bg-[rgba(var(--accent-rgb),0.14)] border border-[rgba(var(--accent-rgb),0.3)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
                       <Phone className="w-4 h-4" />
                     </div>
@@ -795,7 +799,7 @@ export default function PortfolioSections() {
                       <p className="text-[10px] font-mono-tech uppercase tracking-widest text-white/45">
                         Phone
                       </p>
-                      <p className="text-xs sm:text-sm font-medium text-white truncate">
+                      <p className="text-xs sm:text-sm font-medium text-white break-all">
                         {portfolio.socials.phone}
                       </p>
                     </div>
@@ -926,16 +930,16 @@ export default function PortfolioSections() {
       </section>
 
       {/* ─── FOOTER ────────────────────────────────────────────────────── */}
-      <footer className="border-t border-white/[0.08] py-10 bg-[#040404]">
-        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <BrandMonogram initials={portfolio.brand.initials} className="w-8 h-7" />
+      <footer className="border-t border-white/[0.08] py-8 sm:py-10 pb-[max(2rem,env(safe-area-inset-bottom))] bg-[#040404]">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3">
+            <BrandMonogram initials={portfolio.brand.initials} className="w-8 h-7 shrink-0" />
             <span className="font-mono-tech text-[11px] text-white/45">
               © {new Date().getFullYear()} {portfolio.brand.fullName || portfolio.brand.name}. React + Spring Boot + PostgreSQL.
             </span>
           </div>
 
-          <div className="flex items-center gap-5 text-[11px] font-mono-tech uppercase tracking-wider text-white/55">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 text-[11px] font-mono-tech uppercase tracking-wider text-white/55">
             <button
               onClick={() => setIsChatOpen(true)}
               className="hover:text-[var(--accent-bright)] transition-colors cursor-pointer"
@@ -970,21 +974,22 @@ export default function PortfolioSections() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 16 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-panel-accent rounded-2xl max-w-2xl w-full p-6 sm:p-8 relative max-h-[88vh] overflow-y-auto"
+              className="glass-panel-accent rounded-2xl max-w-2xl w-full p-5 sm:p-8 relative max-h-[90dvh] overflow-y-auto"
             >
               <button
                 onClick={() => setSelectedProject(null)}
-                className="absolute top-5 right-5 w-9 h-9 rounded-full border border-white/15 bg-black/50 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"
+                aria-label="Close project details"
+                className="absolute top-4 right-4 sm:top-5 sm:right-5 w-9 h-9 rounded-full border border-white/15 bg-black/50 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
 
-              <span className="px-3 py-1 rounded-md bg-[rgba(var(--accent-rgb),0.14)] border border-[rgba(var(--accent-rgb),0.3)] font-mono-tech text-[10px] font-semibold uppercase tracking-widest text-[var(--accent-bright)]">
+              <span className="inline-block pr-10 px-3 py-1 rounded-md bg-[rgba(var(--accent-rgb),0.14)] border border-[rgba(var(--accent-rgb),0.3)] font-mono-tech text-[10px] font-semibold uppercase tracking-widest text-[var(--accent-bright)]">
                 {selectedProject.category} · {selectedProject.year}
                 {selectedProject.status ? ` · ${selectedProject.status}` : ''}
               </span>
 
-              <h3 className="mt-4 font-display text-3xl sm:text-4xl uppercase text-white">
+              <h3 className="mt-4 pr-8 font-display text-2xl sm:text-4xl uppercase text-white break-words">
                 {selectedProject.title}
               </h3>
 

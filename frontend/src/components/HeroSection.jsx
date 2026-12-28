@@ -25,7 +25,7 @@ export default function HeroSection() {
   return (
     <section
       id="top"
-      className="relative min-h-screen pt-24 pb-10 flex flex-col justify-between bg-obsidian-grid overflow-hidden"
+      className="relative min-h-[100svh] pt-20 sm:pt-24 pb-8 sm:pb-10 flex flex-col justify-between bg-obsidian-grid overflow-hidden"
     >
       {/* Subtle atmospheric glow orbs */}
       <div
@@ -38,23 +38,23 @@ export default function HeroSection() {
       />
 
       {/* Main Hero Grid */}
-      <div className="relative z-10 max-w-[1380px] w-full mx-auto px-5 sm:px-8 lg:px-12 flex-1 flex flex-col justify-center">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center pt-4 lg:pt-6">
+      <div className="relative z-10 max-w-[1380px] w-full mx-auto px-4 sm:px-8 lg:px-12 flex-1 flex flex-col justify-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-6 items-center pt-4 lg:pt-6">
           {/* Left Copy Column */}
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6 xl:col-span-6 space-y-6"
+            className="lg:col-span-6 xl:col-span-6 space-y-5 sm:space-y-6"
           >
             {/* Eyebrow */}
-            <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.22em] uppercase text-[var(--accent-bright)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--accent)] shadow-[0_0_12px_rgba(var(--accent-rgb),0.95)] animate-pulse" />
+            <div className="inline-flex items-center gap-2 sm:gap-2.5 text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] sm:tracking-[0.22em] uppercase text-[var(--accent-bright)] leading-snug">
+              <span className="w-2 h-2 rounded-full bg-[var(--accent)] shadow-[0_0_12px_rgba(var(--accent-rgb),0.95)] animate-pulse shrink-0" />
               <span>{hero.eyebrow}</span>
             </div>
 
-            {/* Huge Stacked Display Headline */}
-            <h1 className="font-display uppercase leading-[0.95] tracking-[0.01em] text-[3.1rem] sm:text-[4.25rem] xl:text-[5.15rem]">
+            {/* Huge Stacked Display Headline (fluid clamp scales cleanly from 320px phone to ultrawide) */}
+            <h1 className="font-display uppercase leading-[0.95] tracking-[0.01em] text-[clamp(2.35rem,9vw,5.15rem)] break-words">
               <span className="block text-white">{hero.headlineLine1}</span>
               <span className="block text-white">{hero.headlineLine2}</span>
               <span className="block text-accent-gradient drop-shadow-[0_0_32px_rgba(var(--accent-rgb),0.22)]">
@@ -63,18 +63,18 @@ export default function HeroSection() {
             </h1>
 
             {/* Monospace Subtitle */}
-            <p className="font-mono-tech text-[13px] sm:text-[14px] leading-relaxed text-white/65 max-w-[490px]">
+            <p className="font-mono-tech text-[12.5px] sm:text-[14px] leading-relaxed text-white/65 max-w-[490px]">
               {hero.subtitle}
             </p>
 
             {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
               <button
                 onClick={() => {
                   const el = document.getElementById('work');
                   if (el) el.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="btn-accent-glow inline-flex items-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-lg text-[11px] sm:text-xs font-bold tracking-[0.16em] uppercase text-white whitespace-nowrap cursor-pointer"
+                className="btn-accent-glow w-full sm:w-auto justify-center inline-flex items-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-lg text-[11px] sm:text-xs font-bold tracking-[0.16em] uppercase text-white whitespace-nowrap cursor-pointer"
               >
                 <span>{hero.ctaPrimary}</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -82,7 +82,7 @@ export default function HeroSection() {
 
               <button
                 onClick={handleResumeClick}
-                className="inline-flex items-center gap-2.5 px-6 sm:px-7 py-3.5 rounded-lg border border-white/15 bg-white/[0.03] hover:border-[rgba(var(--accent-rgb),0.55)] hover:bg-[rgba(var(--accent-rgb),0.08)] text-[11px] sm:text-xs font-bold tracking-[0.16em] uppercase text-white/90 whitespace-nowrap transition-all cursor-pointer"
+                className="flex-1 sm:flex-none justify-center inline-flex items-center gap-2 sm:gap-2.5 px-4 sm:px-7 py-3.5 rounded-lg border border-white/15 bg-white/[0.03] hover:border-[rgba(var(--accent-rgb),0.55)] hover:bg-[rgba(var(--accent-rgb),0.08)] text-[10.5px] sm:text-xs font-bold tracking-[0.14em] sm:tracking-[0.16em] uppercase text-white/90 whitespace-nowrap transition-all cursor-pointer"
               >
                 <span>{hero.ctaSecondary}</span>
                 <Download className="w-4 h-4 text-[var(--accent-bright)] shrink-0" />
@@ -91,7 +91,7 @@ export default function HeroSection() {
               {/* Quick AI Assistant CTA pill */}
               <button
                 onClick={() => setIsChatOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-3.5 rounded-lg border border-[rgba(var(--accent-rgb),0.3)] bg-[rgba(var(--accent-rgb),0.06)] hover:bg-[rgba(var(--accent-rgb),0.15)] text-[11px] font-semibold tracking-[0.14em] uppercase text-[var(--accent-bright)] whitespace-nowrap transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-lg border border-[rgba(var(--accent-rgb),0.3)] bg-[rgba(var(--accent-rgb),0.06)] hover:bg-[rgba(var(--accent-rgb),0.15)] text-[11px] font-semibold tracking-[0.14em] uppercase text-[var(--accent-bright)] whitespace-nowrap transition-all cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>Ask AI</span>
@@ -104,7 +104,7 @@ export default function HeroSection() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.85, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6 xl:col-span-6 relative flex items-center justify-center min-h-[340px] sm:min-h-[420px] lg:min-h-[460px]"
+            className="lg:col-span-6 xl:col-span-6 relative flex flex-col items-center justify-center min-h-[260px] sm:min-h-[400px] lg:min-h-[460px]"
           >
             {/* Subtle ambient radial glow matching the portrait's halo */}
             <div
@@ -139,22 +139,21 @@ export default function HeroSection() {
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#050505] via-[#050505]/70 to-transparent" />
             </div>
 
-            {/* Floating Badge 1 (Left) */}
+            {/* Floating Badges — orbit around portrait on tablet/desktop (sm+), clean non-overlapping strip on phones */}
             {leftBadge && (
-              <div className="animate-float-1 absolute z-20 left-0 sm:left-4 lg:-left-2 top-[44%] glass-panel-accent rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 min-w-[145px] sm:min-w-[172px] group hover:border-[rgba(var(--accent-rgb),0.6)] transition-colors">
+              <div className="hidden sm:flex animate-float-1 absolute z-20 left-2 md:left-4 lg:-left-2 top-[44%] glass-panel-accent rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 items-center gap-3 min-w-[162px] sm:min-w-[172px] group hover:border-[rgba(var(--accent-rgb),0.6)] transition-colors">
                 <div className="w-8 h-8 rounded-lg bg-[rgba(var(--accent-rgb),0.14)] border border-[rgba(var(--accent-rgb),0.32)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
                   <DynamicIcon name={leftBadge.icon} className="w-4 h-4" />
                 </div>
-                <span className="font-mono-tech text-[11px] sm:text-xs font-medium text-white/90 leading-tight max-w-[90px]">
+                <span className="font-mono-tech text-[11px] sm:text-xs font-medium text-white/90 leading-tight max-w-[96px]">
                   {leftBadge.label}
                 </span>
                 <ArrowUpRight className="absolute bottom-1.5 right-1.5 w-3 h-3 text-[var(--accent-bright)]/65 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
               </div>
             )}
 
-            {/* Floating Badge 2 (Top Right) */}
             {topRightBadge && (
-              <div className="animate-float-2 absolute z-20 right-0 sm:right-2 lg:-right-2 top-[22%] glass-panel-accent rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 min-w-[155px] sm:min-w-[186px] group hover:border-[rgba(var(--accent-rgb),0.6)] transition-colors">
+              <div className="hidden sm:flex animate-float-2 absolute z-20 right-2 md:right-4 lg:-right-2 top-[22%] glass-panel-accent rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 items-center gap-3 min-w-[170px] sm:min-w-[186px] group hover:border-[rgba(var(--accent-rgb),0.6)] transition-colors">
                 <div className="w-8 h-8 rounded-lg bg-[rgba(var(--accent-rgb),0.14)] border border-[rgba(var(--accent-rgb),0.32)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
                   <DynamicIcon name={topRightBadge.icon} className="w-4 h-4" />
                 </div>
@@ -165,42 +164,58 @@ export default function HeroSection() {
               </div>
             )}
 
-            {/* Floating Badge 3 (Bottom Right) */}
             {bottomRightBadge && (
-              <div className="animate-float-3 absolute z-20 right-1 sm:right-4 lg:right-0 bottom-[16%] glass-panel-accent rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 min-w-[150px] sm:min-w-[178px] group hover:border-[rgba(var(--accent-rgb),0.6)] transition-colors">
+              <div className="hidden sm:flex animate-float-3 absolute z-20 right-2 md:right-4 lg:right-0 bottom-[16%] glass-panel-accent rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 items-center gap-3 min-w-[162px] sm:min-w-[178px] group hover:border-[rgba(var(--accent-rgb),0.6)] transition-colors">
                 <div className="w-8 h-8 rounded-lg bg-[rgba(var(--accent-rgb),0.14)] border border-[rgba(var(--accent-rgb),0.32)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
                   <DynamicIcon name={bottomRightBadge.icon} className="w-4 h-4" />
                 </div>
-                <span className="font-mono-tech text-[11px] sm:text-xs font-medium text-white/90 leading-tight max-w-[92px]">
+                <span className="font-mono-tech text-[11px] sm:text-xs font-medium text-white/90 leading-tight max-w-[96px]">
                   {bottomRightBadge.label}
                 </span>
                 <ArrowUpRight className="absolute bottom-1.5 right-1.5 w-3 h-3 text-[var(--accent-bright)]/65 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
               </div>
             )}
+
+            {/* Mobile-only clean pill strip beneath portrait (keeps face unobstructed on phones) */}
+            <div className="flex sm:hidden flex-wrap justify-center gap-2 mt-4 w-full">
+              {[leftBadge, topRightBadge, bottomRightBadge].filter(Boolean).map((badge) => (
+                <div
+                  key={badge.id}
+                  className="glass-panel-accent rounded-xl px-3 py-2 inline-flex items-center gap-2"
+                >
+                  <DynamicIcon name={badge.icon} className="w-3.5 h-3.5 text-[var(--accent-bright)] shrink-0" />
+                  <span className="font-mono-tech text-[10.5px] font-medium text-white/90">
+                    {badge.label}
+                  </span>
+                </div>
+              ))}
+            </div>
           </motion.div>
         </div>
 
-        {/* Center Glassmorphic Stats Bar (clean spacing below hero grid so buttons never overlap) */}
+        {/* Center Glassmorphic Stats Bar (clean responsive borders across phone/tablet/desktop) */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.25 }}
-          className="relative z-20 mt-10 lg:mt-6 max-w-[1060px] w-full mx-auto glass-panel rounded-2xl border border-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.65)]"
+          className="relative z-20 mt-8 sm:mt-10 lg:mt-6 max-w-[1060px] w-full mx-auto glass-panel rounded-2xl border border-white/10 shadow-[0_18px_50px_rgba(0,0,0,0.65)] overflow-hidden"
         >
-          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-white/[0.08]">
-            {stats.map((stat) => (
+          <div className="grid grid-cols-2 lg:grid-cols-4">
+            {stats.map((stat, idx) => (
               <div
                 key={stat.id}
-                className="flex items-center justify-center gap-3.5 px-5 py-5 sm:py-6 hover:bg-white/[0.02] transition-colors"
+                className={`flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3.5 px-3 sm:px-5 py-4 sm:py-6 text-center sm:text-left hover:bg-white/[0.02] transition-colors border-white/[0.08] ${
+                  idx < 2 ? 'border-b lg:border-b-0' : ''
+                } ${idx % 2 === 0 ? 'border-r' : ''} ${idx < 3 ? 'lg:border-r' : 'lg:border-r-0'}`}
               >
-                <div className="w-10 h-10 rounded-xl bg-[rgba(var(--accent-rgb),0.12)] border border-[rgba(var(--accent-rgb),0.28)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[rgba(var(--accent-rgb),0.12)] border border-[rgba(var(--accent-rgb),0.28)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
                   <DynamicIcon name={stat.icon} className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="font-display text-2xl sm:text-[1.7rem] text-white tracking-wide leading-none">
+                <div className="min-w-0">
+                  <div className="font-display text-xl sm:text-[1.7rem] text-white tracking-wide leading-none">
                     {stat.value}
                   </div>
-                  <div className="mt-1 text-[9.5px] sm:text-[10px] font-semibold tracking-[0.14em] uppercase text-white/50">
+                  <div className="mt-1 text-[9px] sm:text-[10px] font-semibold tracking-[0.12em] sm:tracking-[0.14em] uppercase text-white/50">
                     {stat.label}
                   </div>
                 </div>
@@ -211,7 +226,7 @@ export default function HeroSection() {
       </div>
 
       {/* Bottom Scroll Indicator & Tech Strip */}
-      <div className="relative z-10 max-w-[1380px] w-full mx-auto px-5 sm:px-8 lg:px-12 mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="relative z-10 max-w-[1380px] w-full mx-auto px-4 sm:px-8 lg:px-12 mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
         <button
           onClick={() => {
             const el = document.getElementById('about');

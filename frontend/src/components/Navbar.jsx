@@ -69,7 +69,7 @@ export default function Navbar() {
             : 'bg-transparent py-5'
         }`}
       >
-        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 flex items-center justify-between gap-4">
+        <div className="max-w-[1380px] mx-auto px-3.5 sm:px-8 lg:px-12 flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand Monogram + Name */}
           <a
             href="#top"
@@ -77,19 +77,19 @@ export default function Navbar() {
               e.preventDefault();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="flex items-center gap-3 group shrink-0"
+            className="flex items-center gap-2.5 sm:gap-3 group shrink-0"
           >
             <BrandMonogram
               initials={portfolio.brand.initials}
-              className="w-10 h-9 transition-transform duration-300 group-hover:scale-105"
+              className="w-9 h-8 sm:w-10 sm:h-9 transition-transform duration-300 group-hover:scale-105"
             />
-            <span className="font-display text-lg tracking-wider text-white/95 uppercase hidden sm:inline">
+            <span className="font-display text-base sm:text-lg tracking-wider text-white/95 uppercase hidden sm:inline whitespace-nowrap">
               {portfolio.brand.name}
             </span>
           </a>
 
           {/* Center Nav Links */}
-          <nav className="hidden lg:flex items-center gap-9">
+          <nav className="hidden lg:flex items-center gap-6 xl:gap-9">
             {NAV_ITEMS.map((item) => {
               const isActive = activeId === item.id;
               return (
@@ -183,7 +183,7 @@ export default function Navbar() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-              className="fixed top-0 right-0 bottom-0 z-50 w-[320px] max-w-[90vw] bg-[#09090a] border-l border-white/10 p-6 flex flex-col justify-between"
+              className="fixed top-0 right-0 bottom-0 z-50 w-[320px] max-w-[90vw] max-h-[100dvh] overflow-y-auto bg-[#09090a] border-l border-white/10 p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6"
             >
               <div>
                 <div className="flex items-center justify-between pb-6 border-b border-white/10">

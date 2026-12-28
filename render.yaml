@@ -27,6 +27,16 @@ services:
         sync: false
       - key: MAIL_TO
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        value: onboarding@resend.dev
+      - key: PORTFOLIO_URL
+        value: https://gtk-portfolio.netlify.app
+      - key: MAIL_AUTO_REPLY
+        value: "true"
       - key: ALLOWED_ORIGINS
         value: http://localhost:5173,https://*.vercel.app,https://*.netlify.app
 

@@ -198,8 +198,17 @@ export const apiClearChatHistory = (base) =>
 export const apiReindexRag = (base) =>
   request(base, '/api/chat/rag/reindex', { method: 'POST', auth: true, timeoutMs: 60000 });
 
+export const apiTestMail = (base, to = '') =>
+  request(base, '/api/chat/mail/test', {
+    method: 'POST',
+    body: to ? { to } : {},
+    auth: true,
+    timeoutMs: 25000,
+  });
+
 export const apiResolveUnanswered = (base, id, payload) =>
   request(base, `/api/chat/unanswered/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: payload, auth: true });
 
 export const apiDeleteUnanswered = (base, id) =>
   request(base, `/api/chat/unanswered/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true });
+

@@ -94,9 +94,13 @@ Environment variables:
 - `GEMINI_API_KEY` = `<gemini-api-key>`
 - `GEMINI_CHAT_MODEL` = `gemini-3.1-flash-lite`
 - `GEMINI_EMBEDDING_MODEL` = `gemini-embedding-001`
-- `MAIL_USERNAME` = `<gmail-address>`
-- `MAIL_PASSWORD` = `<16-char-gmail-app-password-no-spaces>`
+- `MAIL_USERNAME` = `<gmail-address>` *(used for Gmail SMTP fallback and Brevo sender email)*
+- `MAIL_PASSWORD` = `<16-char-gmail-app-password-no-spaces>` *(SMTP fallback only — note: Render Free blocks outbound SMTP ports 25/465/587)*
 - `MAIL_TO` = `<receiving-email>`
+- `BREVO_API_KEY` = `<recommended-for-render-free>` *(HTTPS port 443, 300 free emails/day, supports verified Gmail sender + HTML visitor auto-replies)*
+- `RESEND_API_KEY` = `<alternative-for-render-free>` *(HTTPS port 443, 100 free emails/day, instant owner notifications via `RESEND_FROM=onboarding@resend.dev`)*
+- `PORTFOLIO_URL` = `https://<your-site>.netlify.app`
+- `MAIL_AUTO_REPLY` = `true`
 - `ALLOWED_ORIGINS` = `https://<your-site>.netlify.app,https://*.netlify.app,https://*.vercel.app`
 - `ADMIN_USERNAME` = `<optional-initial-admin-username>` *(used only when `admin_users` table is empty)*
 - `ADMIN_PASSWORD` = `<optional-initial-admin-password>` *(used only when `admin_users` table is empty)*

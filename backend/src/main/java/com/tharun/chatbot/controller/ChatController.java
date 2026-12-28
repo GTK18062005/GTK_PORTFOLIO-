@@ -74,20 +74,39 @@ public class ChatController {
 
     @PostMapping("/escalate")
     public ResponseEntity<Map<String, Object>> escalate(@Valid @RequestBody EscalationRequest request) {
-        try {
-            boolean sent = emailEscalationService.sendEscalation(request);
-            return ResponseEntity.ok(Map.of(
-                    "sent", sent,
-                    "message", sent
-                            ? "Email delivered successfully via Gmail SMTP."
-                            : "SMTP is not configured on backend yet."
-            ));
-        } catch (Exception ex) {
+        EmailEscalationService.EmailDeliveryResult result = emailEscalationService.sendEscalationDetailed(request);
+        if (!result.sent() && !"none".equals(result.provider())) {
             return ResponseEntity.status(502).body(Map.of(
                     "sent", false,
-                    "message", "Failed to send SMTP email: " + ex.getMessage()
+                    "provider", result.provider(),
+                    "autoReplySent", false,
+                    "message", result.message()
             ));
         }
+        return ResponseEntity.ok(Map.of(
+                "sent", result.sent(),
+                "provider", result.provider(),
+                "autoReplySent", result.autoReplySent(),
+                "message", result.message()
+        ));
+    }
+
+    @PostMapping("/mail/test")
+    public ResponseEntity<Map<String, Object>> testMail(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody(required = false) Map<String, String> body
+    ) {
+        if (!authService.verifyToken(authHeader)) {
+            return ResponseEntity.status(401).body(Map.of("sent", false, "message", "Unauthorized"));
+        }
+        String target = body != null ? body.getOrDefault("to", "") : "";
+        EmailEscalationService.EmailDeliveryResult result = emailEscalationService.sendTestEmail(target);
+        return ResponseEntity.status(result.sent() ? 200 : 502).body(Map.of(
+                "sent", result.sent(),
+                "provider", result.provider(),
+                "autoReplySent", result.autoReplySent(),
+                "message", result.message()
+        ));
     }
 
     // ─── RAG Endpoints for Postman Inspection & Runtime Ingestion ─────────

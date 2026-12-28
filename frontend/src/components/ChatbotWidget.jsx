@@ -195,7 +195,7 @@ export default function ChatbotWidget() {
             whileTap={{ scale: 0.94 }}
             onClick={() => setIsChatOpen(true)}
             aria-label="Open AI Chatbot"
-            className="fixed bottom-6 right-6 z-40 group flex items-center gap-2.5 pl-3.5 pr-4 py-3 rounded-full btn-accent-glow text-white cursor-pointer"
+            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] sm:bottom-6 sm:right-6 z-40 group flex items-center gap-2.5 pl-3.5 pr-3.5 sm:pr-4 py-3 rounded-full btn-accent-glow text-white cursor-pointer"
           >
             <span className="relative flex items-center justify-center w-8 h-8 rounded-full bg-black/25">
               <Bot className="w-5 h-5" />
@@ -229,8 +229,8 @@ export default function ChatbotWidget() {
               transition={{ type: 'spring', damping: 26, stiffness: 280 }}
               className={`fixed z-50 rounded-2xl overflow-hidden flex flex-col border border-[rgba(var(--accent-rgb),0.38)] bg-[#08080a]/95 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.85),0_0_40px_rgba(var(--accent-rgb),0.16)] transition-all duration-300 ${
                 isExpanded
-                  ? 'inset-3 sm:inset-8 max-w-[1120px] mx-auto max-h-[calc(100vh-4rem)]'
-                  : 'bottom-4 right-4 sm:bottom-6 sm:right-6 w-[calc(100vw-2rem)] sm:w-[410px] h-[590px] max-h-[calc(100vh-5rem)]'
+                  ? 'inset-2 sm:inset-6 lg:inset-10 max-w-[1120px] mx-auto max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-3rem)]'
+                  : 'inset-2 sm:inset-auto sm:bottom-6 sm:right-6 sm:w-[410px] sm:h-[min(600px,calc(100dvh-4.5rem))] max-h-[calc(100dvh-1rem)]'
               }`}
             >
             {/* Header */}
@@ -338,7 +338,7 @@ export default function ChatbotWidget() {
                       </div>
 
                       <div
-                        className={`relative group rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ${
+                        className={`relative group rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed break-words overflow-hidden ${
                           isUser
                             ? 'bg-[var(--accent)] text-white rounded-br-sm'
                             : 'bg-white/[0.05] border border-white/10 text-white/85 rounded-bl-sm'
@@ -406,7 +406,7 @@ export default function ChatbotWidget() {
                 e.preventDefault();
                 handleSend();
               }}
-              className="p-3 border-t border-white/10 bg-black/50 flex items-center gap-2 shrink-0"
+              className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-black/50 flex items-center gap-2 shrink-0"
             >
               <input
                 ref={inputRef}

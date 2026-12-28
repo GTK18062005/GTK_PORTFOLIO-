@@ -34,9 +34,10 @@ class ChatbotServiceTest {
 
     private ChatbotService createService(RagService ragService) {
         StaticListableBeanFactory factory = new StaticListableBeanFactory();
-        EmailEscalationService mailService = new EmailEscalationService(factory.getBeanProvider(JavaMailSender.class));
+        ObjectMapper mapper = new ObjectMapper();
+        EmailEscalationService mailService = new EmailEscalationService(factory.getBeanProvider(JavaMailSender.class), mapper);
         return new ChatbotService(
-                new ObjectMapper(),
+                mapper,
                 factory.getBeanProvider(ChatLogRepository.class),
                 factory.getBeanProvider(UnansweredQuestionRepository.class),
                 mailService,
