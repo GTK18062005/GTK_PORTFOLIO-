@@ -116,4 +116,30 @@ class ChatbotServiceTest {
         );
         assertEquals("resolved", service.getUnansweredQuestions().get(0).status());
     }
+
+    @Test
+    void syncLivePortfolioRemovesDeletedAndAddsNewProjectsInRag() {
+        RagService rag = createRagService();
+
+        // Simulate Admin removing PTMS & BalanceVault and adding a brand-new project
+        Map<String, Object> livePortfolio = Map.of(
+                "projects", List.of(Map.of(
+                        "id", "p-new-99",
+                        "title", "QuantumPay Gateway",
+                        "category", "Backend",
+                        "year", "2026",
+                        "summary", "Ultra-fast Spring Boot settlement API using Kafka.",
+                        "tech", List.of("Java 21", "Spring Boot", "Kafka"),
+                        "repoUrl", "https://github.com/GTK18062005/quantumpay"
+                ))
+        );
+        rag.syncLivePortfolio(livePortfolio);
+
+        // Deleted project BalanceVault must no longer exist in RAG
+        assertTrue(rag.getAllChunks().stream().noneMatch(c -> c.title().contains("BalanceVault")));
+        // New project QuantumPay Gateway must be top retrieval hit immediately
+        List<RetrievedChunk> hits = rag.retrieve("Tell me about QuantumPay Gateway Kafka", 2);
+        assertFalse(hits.isEmpty());
+        assertEquals("live-proj-p-new-99", hits.get(0).id());
+    }
 }

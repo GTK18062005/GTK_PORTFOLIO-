@@ -1,10 +1,11 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import {
   ACCENT_PRESETS,
   DEFAULT_ADMIN_AUTH,
   DEFAULT_PORTFOLIO,
   STORAGE_KEYS,
 } from '../data/defaultPortfolio';
+import { fetchLivePortfolio, saveLivePortfolio } from '../services/chatService';
 
 const PortfolioContext = createContext(null);
 
@@ -78,6 +79,40 @@ export function PortfolioProvider({ children }) {
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState('idle'); // 'idle' | 'saving' | 'synced' | 'offline'
+  const skipNextSyncRef = useRef(true);
+  const hasHydratedRef = useRef(false);
+
+  // Pull latest saved portfolio state from Spring Boot / Supabase so all browsers stay in sync
+  useEffect(() => {
+    let active = true;
+    const apiBase = portfolio.chatbot?.apiBaseUrl || DEFAULT_PORTFOLIO.chatbot.apiBaseUrl;
+    fetchLivePortfolio(apiBase).then((remote) => {
+      if (!active) return;
+      hasHydratedRef.current = true;
+      if (remote && typeof remote === 'object' && remote.brand) {
+        skipNextSyncRef.current = true;
+        setPortfolio((prev) => ({
+          ...DEFAULT_PORTFOLIO,
+          ...remote,
+          brand: { ...DEFAULT_PORTFOLIO.brand, ...(remote.brand || {}) },
+          hero: { ...DEFAULT_PORTFOLIO.hero, ...(remote.hero || {}) },
+          about: { ...DEFAULT_PORTFOLIO.about, ...(remote.about || {}) },
+          socials: { ...DEFAULT_PORTFOLIO.socials, ...(remote.socials || {}) },
+          chatbot: {
+            ...DEFAULT_PORTFOLIO.chatbot,
+            ...(remote.chatbot || {}),
+            apiBaseUrl: prev.chatbot?.apiBaseUrl || remote.chatbot?.apiBaseUrl || DEFAULT_PORTFOLIO.chatbot.apiBaseUrl,
+          },
+        }));
+        setSyncStatus('synced');
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Sync CSS accent theme variables dynamically
   useEffect(() => {
@@ -97,6 +132,26 @@ export function PortfolioProvider({ children }) {
     } catch {
       // Ignore quota errors (e.g. huge base64 portrait uploads)
     }
+    if (!hasHydratedRef.current) return;
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+    // Debounce sync to Spring Boot + Supabase + live RAG
+    const timer = setTimeout(async () => {
+      setSyncStatus('saving');
+      const res = await saveLivePortfolio(portfolio.chatbot?.apiBaseUrl, portfolio);
+      setSyncStatus(res?.saved ? 'synced' : 'offline');
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [portfolio]);
+
+  const forceSyncPortfolio = useCallback(async (overrideData) => {
+    const data = overrideData || portfolio;
+    setSyncStatus('saving');
+    const res = await saveLivePortfolio(data.chatbot?.apiBaseUrl, data);
+    setSyncStatus(res?.saved ? 'synced' : 'offline');
+    return Boolean(res?.saved);
   }, [portfolio]);
 
   useEffect(() => {
@@ -255,6 +310,9 @@ export function PortfolioProvider({ children }) {
   const resetPortfolio = useCallback(() => {
     setPortfolio(DEFAULT_PORTFOLIO);
     localStorage.removeItem(STORAGE_KEYS.portfolio);
+    saveLivePortfolio(DEFAULT_PORTFOLIO.chatbot?.apiBaseUrl, DEFAULT_PORTFOLIO).then((r) =>
+      setSyncStatus(r?.saved ? 'synced' : 'offline')
+    );
   }, []);
 
   const importPortfolio = useCallback((jsonData) => {
@@ -306,6 +364,8 @@ export function PortfolioProvider({ children }) {
         setIsChatOpen,
         isAdminOpen,
         setIsAdminOpen,
+        syncStatus,
+        forceSyncPortfolio,
       }}
     >
       {children}

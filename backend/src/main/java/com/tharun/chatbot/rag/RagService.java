@@ -122,6 +122,211 @@ public class RagService {
         return chunk;
     }
 
+    /**
+     * Synchronizes live Admin CMS edits (projects added/edited/removed, skills, experience,
+     * bio, contact) directly into the RAG index so the chatbot always reflects the live site.
+     */
+    @SuppressWarnings("unchecked")
+    public void syncLivePortfolio(Map<String, Object> portfolio) {
+        if (portfolio == null || portfolio.isEmpty()) {
+            return;
+        }
+        String today = Instant.now().toString().substring(0, 10);
+
+        // Preserve non-dynamic chunks (coding-journey, leadership-sports, certifications, achievements, custom-*)
+        boolean hasProjects = portfolio.get("projects") instanceof List<?>;
+        boolean hasSkills = portfolio.get("skills") instanceof List<?>;
+        boolean hasExp = portfolio.get("experience") instanceof List<?>;
+        boolean hasAbout = portfolio.get("about") instanceof Map<?, ?>;
+        boolean hasSocials = portfolio.get("socials") instanceof Map<?, ?>;
+
+        List<KnowledgeChunk> next = new ArrayList<>();
+        for (KnowledgeChunk existing : chunks) {
+            if (hasProjects && (existing.category().equals("project")
+                    || existing.category().equals("research")
+                    || existing.id().startsWith("live-proj-")
+                    || existing.id().equals("faq-best-projects"))) {
+                continue;
+            }
+            if (hasSkills && existing.id().equals("skills-tech")) continue;
+            if (hasExp && existing.id().equals("education")) continue;
+            if (hasAbout && existing.id().equals("profile-overview")) continue;
+            if ((hasSocials || hasAbout) && existing.id().equals("career-contact")) continue;
+            next.add(existing);
+        }
+
+        // Rebuild dynamic profile chunk
+        if (hasAbout) {
+            Map<String, Object> about = (Map<String, Object>) portfolio.get("about");
+            Map<String, Object> brand = portfolio.get("brand") instanceof Map<?, ?> b ? (Map<String, Object>) b : Map.of();
+            Map<String, Object> hero = portfolio.get("hero") instanceof Map<?, ?> h ? (Map<String, Object>) h : Map.of();
+            String fullName = String.valueOf(brand.getOrDefault("fullName", brand.getOrDefault("name", "Tharun Kumar Gangavarapu")));
+            String headline = String.valueOf(hero.getOrDefault("eyebrow", "Java Backend & AI Engineer"));
+            String bio = String.valueOf(about.getOrDefault("bio", ""));
+            String location = String.valueOf(about.getOrDefault("location", "India"));
+            next.add(new KnowledgeChunk(
+                    "profile-overview",
+                    "profile",
+                    "Personal Profile & Professional Summary",
+                    Map.of("person", fullName, "headline", headline, "location", location, "last_verified", today),
+                    "My name is " + fullName + ". " + headline + ". " + bio + " Location: " + location + ".",
+                    null
+            ));
+        }
+
+        // Rebuild dynamic contact chunk
+        if (hasSocials || hasAbout) {
+            Map<String, Object> socials = hasSocials ? (Map<String, Object>) portfolio.get("socials") : Map.of();
+            Map<String, Object> about = hasAbout ? (Map<String, Object>) portfolio.get("about") : Map.of();
+            Map<String, Object> hero = portfolio.get("hero") instanceof Map<?, ?> h ? (Map<String, Object>) h : Map.of();
+            String email = String.valueOf(socials.getOrDefault("email", about.getOrDefault("email", "")));
+            String phone = String.valueOf(socials.getOrDefault("phone", about.getOrDefault("phone", "")));
+            String github = String.valueOf(socials.getOrDefault("github", ""));
+            String linkedin = String.valueOf(socials.getOrDefault("linkedin", ""));
+            String availability = String.valueOf(hero.getOrDefault("availability", ""));
+            String preferred = String.valueOf(about.getOrDefault("preferredLocations", "India, Remote"));
+            next.add(new KnowledgeChunk(
+                    "career-contact",
+                    "career_contact",
+                    "Career Interests, Work Status & Contact Details",
+                    Map.of("email", email, "phone", phone, "github", github, "linkedin", linkedin, "last_verified", today),
+                    "Status: " + availability + ". Preferred locations: " + preferred
+                            + ". Email: " + email + (phone.isBlank() ? "" : ", Phone: " + phone)
+                            + (github.isBlank() ? "" : ", GitHub: " + github)
+                            + (linkedin.isBlank() ? "" : ", LinkedIn: " + linkedin) + ".",
+                    null
+            ));
+        }
+
+        // Rebuild dynamic skills chunk
+        if (hasSkills) {
+            List<?> skillList = (List<?>) portfolio.get("skills");
+            Map<String, List<String>> grouped = new LinkedHashMap<>();
+            for (Object item : skillList) {
+                if (item instanceof Map<?, ?> sm) {
+                    String cat = String.valueOf(sm.get("category") == null ? "Other" : sm.get("category"));
+                    String name = String.valueOf(sm.get("name") == null ? "" : sm.get("name"));
+                    if (!name.isBlank()) {
+                        grouped.computeIfAbsent(cat, k -> new ArrayList<>()).add(name);
+                    }
+                }
+            }
+            StringBuilder sb = new StringBuilder();
+            grouped.forEach((cat, names) -> sb.append(cat).append(": ").append(String.join(", ", names)).append(". "));
+            next.add(new KnowledgeChunk(
+                    "skills-tech",
+                    "skills",
+                    "Technical Skills",
+                    Map.of("count", String.valueOf(skillList.size()), "last_verified", today),
+                    sb.toString().trim(),
+                    null
+            ));
+        }
+
+        // Rebuild dynamic experience & education chunk
+        if (hasExp) {
+            List<?> expList = (List<?>) portfolio.get("experience");
+            StringBuilder sb = new StringBuilder("My education and experience timeline: ");
+            for (Object item : expList) {
+                if (item instanceof Map<?, ?> em) {
+                    sb.append(em.get("role")).append(" at ").append(em.get("company"))
+                            .append(" (").append(em.get("period")).append(") — ")
+                            .append(em.get("summary") == null ? "" : em.get("summary")).append(" ");
+                }
+            }
+            next.add(new KnowledgeChunk(
+                    "education",
+                    "education",
+                    "Education & Experience Timeline",
+                    Map.of("count", String.valueOf(expList.size()), "last_verified", today),
+                    sb.toString().trim(),
+                    null
+            ));
+        }
+
+        // Rebuild dynamic project chunks (strictly mirrors current Admin project list!)
+        if (hasProjects) {
+            List<?> projectList = (List<?>) portfolio.get("projects");
+            List<String> titles = new ArrayList<>();
+            for (Object item : projectList) {
+                if (item instanceof Map<?, ?> pm) {
+                    String id = String.valueOf(pm.get("id") == null ? UUID.randomUUID().toString().substring(0, 8) : pm.get("id"));
+                    String title = String.valueOf(pm.get("title") == null ? "Project" : pm.get("title"));
+                    String category = String.valueOf(pm.get("category") == null ? "Project" : pm.get("category"));
+                    String status = String.valueOf(pm.get("status") == null ? "" : pm.get("status"));
+                    String year = String.valueOf(pm.get("year") == null ? "" : pm.get("year"));
+                    String summary = String.valueOf(pm.get("summary") == null ? "" : pm.get("summary"));
+                    String desc = String.valueOf(pm.get("description") == null ? summary : pm.get("description"));
+                    String metrics = String.valueOf(pm.get("metrics") == null ? "" : pm.get("metrics"));
+                    String repoUrl = String.valueOf(pm.get("repoUrl") == null ? "" : pm.get("repoUrl"));
+                    String techStr = pm.get("tech") instanceof List<?> tl
+                            ? String.join(", ", tl.stream().map(String::valueOf).toList())
+                            : String.valueOf(pm.get("tech") == null ? "" : pm.get("tech"));
+
+                    titles.add(title);
+                    boolean isResearch = category.toLowerCase().contains("deep learning")
+                            || category.toLowerCase().contains("research")
+                            || title.toLowerCase().contains("msaf-net");
+
+                    StringBuilder content = new StringBuilder();
+                    content.append(title).append(" (").append(category);
+                    if (!year.isBlank()) content.append(", ").append(year);
+                    if (!status.isBlank()) content.append(" — ").append(status);
+                    content.append("): ").append(desc.isBlank() ? summary : desc);
+                    if (!techStr.isBlank()) content.append(" Stack: ").append(techStr).append(".");
+                    if (!metrics.isBlank()) content.append(" Highlights: ").append(metrics).append(".");
+                    if (!repoUrl.isBlank() && !repoUrl.equals("#")) content.append(" GitHub: ").append(repoUrl);
+
+                    Map<String, String> meta = new LinkedHashMap<>();
+                    meta.put("project_name", title);
+                    meta.put("technology_stack", techStr);
+                    if (!repoUrl.isBlank()) meta.put("repository_url", repoUrl);
+                    meta.put("last_verified", today);
+
+                    next.add(new KnowledgeChunk(
+                            "live-proj-" + id,
+                            isResearch ? "research" : "project",
+                            title,
+                            meta,
+                            content.toString(),
+                            null
+                    ));
+                }
+            }
+            if (!titles.isEmpty()) {
+                next.add(new KnowledgeChunk(
+                        "faq-best-projects",
+                        "faq",
+                        "Current Portfolio Projects Summary",
+                        Map.of("count", String.valueOf(titles.size()), "last_verified", today),
+                        "I currently showcase " + titles.size() + " projects on my portfolio: " + String.join(", ", titles) + ".",
+                        null
+                ));
+            }
+        }
+
+        chunks.clear();
+        chunks.addAll(next);
+        log.info("Synced live portfolio into RAG: {} active chunks.", chunks.size());
+
+        // Async re-embed only un-embedded chunks in background so HTTP save stays snappy
+        if (embeddingService.isConfigured()) {
+            Thread.ofVirtual().name("rag-live-sync").start(() -> {
+                List<KnowledgeChunk> updated = new ArrayList<>(chunks.size());
+                for (KnowledgeChunk c : chunks) {
+                    if (c.embedding() == null) {
+                        double[] vec = embeddingService.embed(c.title() + "\n" + c.content());
+                        updated.add(vec != null ? c.withEmbedding(vec) : c);
+                    } else {
+                        updated.add(c);
+                    }
+                }
+                chunks.clear();
+                chunks.addAll(updated);
+            });
+        }
+    }
+
     public Map<String, Object> reindexEmbeddings() {
         int embedded = 0;
         int failed = 0;

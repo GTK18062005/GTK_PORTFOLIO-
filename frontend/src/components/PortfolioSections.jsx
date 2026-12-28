@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -52,13 +52,21 @@ export default function PortfolioSections() {
   const [submitting, setSubmitting] = useState(false);
 
   const categories = ['All', ...new Set(portfolio.projects.map((p) => p.category))];
+  useEffect(() => {
+    if (selectedCategory !== 'All' && !categories.includes(selectedCategory)) {
+      setSelectedCategory('All');
+    }
+  }, [categories, selectedCategory]);
+
   const filteredProjects =
     selectedCategory === 'All'
       ? portfolio.projects
       : portfolio.projects.filter((p) => p.category === selectedCategory);
 
   const skillCategories = [...new Set(portfolio.skills.map((s) => s.category))];
-  const msafProject = portfolio.projects.find((p) => p.id === 'p4');
+  const msafProject = portfolio.projects.find(
+    (p) => p.id === 'p4' || p.title.toLowerCase().includes('msaf-net')
+  );
 
   const handleCopy = (key, value) => {
     navigator.clipboard?.writeText(value).catch(() => {});

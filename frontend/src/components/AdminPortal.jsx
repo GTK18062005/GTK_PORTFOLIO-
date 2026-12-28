@@ -14,6 +14,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -78,6 +79,8 @@ export default function AdminPortal() {
     resetAdminCredentials,
     isAdminOpen,
     setIsAdminOpen,
+    syncStatus,
+    forceSyncPortfolio,
   } = usePortfolio();
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -93,22 +96,26 @@ export default function AdminPortal() {
   const [answeringId, setAnsweringId] = useState(null);
   const [answerDraft, setAnswerDraft] = useState({ keywords: '', answer: '' });
 
-  // Project draft
+  // Project draft (+ edit mode)
+  const [editingProjectId, setEditingProjectId] = useState(null);
   const [newProject, setNewProject] = useState({
     title: '',
-    category: 'AI / ML',
+    category: 'Backend',
+    status: 'Completed',
     year: String(new Date().getFullYear()),
     summary: '',
-    techText: 'React, Spring Boot',
+    description: '',
+    techText: 'Java, Spring Boot, React',
     metrics: '',
-    liveUrl: '#',
-    repoUrl: '#',
+    liveUrl: '',
+    repoUrl: '',
   });
 
   // Skill draft
-  const [newSkill, setNewSkill] = useState({ name: '', category: 'Frontend', level: 85 });
+  const [newSkill, setNewSkill] = useState({ name: '', category: 'Backend & Microservices', level: 85 });
 
-  // Experience draft
+  // Experience draft (+ edit mode)
+  const [editingExpId, setEditingExpId] = useState(null);
   const [newExp, setNewExp] = useState({
     role: '',
     company: '',
@@ -318,57 +325,103 @@ export default function AdminPortal() {
 
   const handleAddProject = (e) => {
     e.preventDefault();
-    if (!newProject.title.trim() || !newProject.summary.trim()) return;
-    updateSection('projects', (prev) => [
-      {
-        id: `p-${Date.now()}`,
-        title: newProject.title.trim(),
-        category: newProject.category,
-        year: newProject.year,
-        featured: true,
-        summary: newProject.summary.trim(),
-        description: newProject.summary.trim(),
-        tech: newProject.techText
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
-        metrics: newProject.metrics.trim(),
-        liveUrl: newProject.liveUrl.trim() || '#',
-        repoUrl: newProject.repoUrl.trim() || '#',
-      },
-      ...prev,
-    ]);
+    if (!newProject.title.trim() || !newProject.summary.trim()) {
+      showToast('Project title and summary are required.');
+      return;
+    }
+    const projectObj = {
+      id: editingProjectId || `p-${Date.now()}`,
+      title: newProject.title.trim(),
+      category: newProject.category,
+      status: newProject.status.trim() || 'Completed',
+      year: newProject.year.trim() || String(new Date().getFullYear()),
+      featured: true,
+      summary: newProject.summary.trim(),
+      description: (newProject.description || newProject.summary).trim(),
+      tech: newProject.techText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      metrics: newProject.metrics.trim(),
+      liveUrl: newProject.liveUrl.trim() || newProject.repoUrl.trim() || '#',
+      repoUrl: newProject.repoUrl.trim() || '#',
+    };
+
+    updateSection('projects', (prev) =>
+      editingProjectId
+        ? prev.map((item) => (item.id === editingProjectId ? projectObj : item))
+        : [projectObj, ...prev]
+    );
+    setEditingProjectId(null);
     setNewProject({
       title: '',
-      category: 'AI / ML',
+      category: 'Backend',
+      status: 'Completed',
       year: String(new Date().getFullYear()),
       summary: '',
-      techText: 'React, Spring Boot',
+      description: '',
+      techText: 'Java, Spring Boot, React',
       metrics: '',
-      liveUrl: '#',
-      repoUrl: '#',
+      liveUrl: '',
+      repoUrl: '',
     });
-    showToast('Project added live to portfolio!');
+    showToast(editingProjectId ? 'Project updated & syncing to AI!' : 'Project added & syncing to AI!');
+  };
+
+  const handleStartEditProject = (p) => {
+    setEditingProjectId(p.id);
+    setNewProject({
+      title: p.title || '',
+      category: p.category || 'Backend',
+      status: p.status || '',
+      year: p.year || String(new Date().getFullYear()),
+      summary: p.summary || '',
+      description: p.description || p.summary || '',
+      techText: Array.isArray(p.tech) ? p.tech.join(', ') : p.tech || '',
+      metrics: p.metrics || '',
+      liveUrl: p.liveUrl && p.liveUrl !== '#' ? p.liveUrl : '',
+      repoUrl: p.repoUrl && p.repoUrl !== '#' ? p.repoUrl : '',
+    });
   };
 
   const handleAddSkill = (e) => {
     e.preventDefault();
-    if (!newSkill.name.trim()) return;
+    if (!newSkill.name.trim()) {
+      showToast('Enter a skill name first.');
+      return;
+    }
+    const clampedLevel = Math.max(10, Math.min(100, Number(newSkill.level) || 80));
     updateSection('skills', (prev) => [
       ...prev,
-      { id: `sk-${Date.now()}`, ...newSkill, level: Number(newSkill.level) },
+      { id: `sk-${Date.now()}`, name: newSkill.name.trim(), category: newSkill.category, level: clampedLevel },
     ]);
-    setNewSkill({ name: '', category: 'Frontend', level: 85 });
-    showToast('Skill added.');
+    setNewSkill({ name: '', category: newSkill.category, level: 85 });
+    showToast('Skill added & syncing to AI!');
   };
 
   const handleAddExp = (e) => {
     e.preventDefault();
-    if (!newExp.role.trim() || !newExp.company.trim()) return;
-    updateSection('experience', (prev) => [
-      { id: `ex-${Date.now()}`, ...newExp, bullets: [] },
-      ...prev,
-    ]);
+    if (!newExp.role.trim() || !newExp.company.trim()) {
+      showToast('Role and company/institution are required.');
+      return;
+    }
+    if (editingExpId) {
+      updateSection('experience', (prev) =>
+        prev.map((item) =>
+          item.id === editingExpId
+            ? { ...item, ...newExp, role: newExp.role.trim(), company: newExp.company.trim() }
+            : item
+        )
+      );
+      setEditingExpId(null);
+      showToast('Experience entry updated!');
+    } else {
+      updateSection('experience', (prev) => [
+        { id: `ex-${Date.now()}`, ...newExp, role: newExp.role.trim(), company: newExp.company.trim(), bullets: [] },
+        ...prev,
+      ]);
+      showToast('Experience entry added!');
+    }
     setNewExp({
       role: '',
       company: '',
@@ -376,7 +429,6 @@ export default function AdminPortal() {
       location: 'Remote',
       summary: '',
     });
-    showToast('Experience entry added.');
   };
 
   const handleAddFaq = (e) => {
@@ -432,6 +484,29 @@ export default function AdminPortal() {
                     <Check className="w-3.5 h-3.5" />
                     {toast}
                   </span>
+                )}
+                {isAdminAuthenticated && (
+                  <button
+                    onClick={async () => {
+                      const ok = await forceSyncPortfolio();
+                      showToast(ok ? 'Synced live to database & AI!' : 'Saved locally (backend offline).');
+                    }}
+                    title="Save and sync all changes to live backend & AI"
+                    className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                      syncStatus === 'synced'
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                        : syncStatus === 'saving'
+                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                        : 'border-white/15 bg-white/[0.04] text-white/75 hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    <RefreshCw className={`w-3 h-3 ${syncStatus === 'saving' ? 'animate-spin' : ''}`} />
+                    {syncStatus === 'synced'
+                      ? 'Synced Live'
+                      : syncStatus === 'saving'
+                      ? 'Syncing...'
+                      : 'Sync Live'}
+                  </button>
                 )}
                 {isAdminAuthenticated && (
                   <button
@@ -897,13 +972,38 @@ export default function AdminPortal() {
                         onSubmit={handleAddProject}
                         className="glass-panel-accent rounded-2xl p-5 space-y-4"
                       >
-                        <h3 className="font-display text-xl uppercase text-white flex items-center gap-2">
-                          <Plus className="w-5 h-5 text-[var(--accent-bright)]" />
-                          Add New Project
+                        <h3 className="font-display text-xl uppercase text-white flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2">
+                            <Plus className="w-5 h-5 text-[var(--accent-bright)]" />
+                            {editingProjectId ? 'Edit Project' : 'Add New Project'}
+                          </span>
+                          {editingProjectId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProjectId(null);
+                                setNewProject({
+                                  title: '',
+                                  category: 'Backend',
+                                  status: 'Completed',
+                                  year: String(new Date().getFullYear()),
+                                  summary: '',
+                                  description: '',
+                                  techText: 'Java, Spring Boot, React',
+                                  metrics: '',
+                                  liveUrl: '',
+                                  repoUrl: '',
+                                });
+                              }}
+                              className="font-mono-tech text-[10px] text-white/60 hover:text-white cursor-pointer"
+                            >
+                              Cancel Edit
+                            </button>
+                          )}
                         </h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                           <input
-                            className={inputCls}
+                            className={`${inputCls} sm:col-span-2`}
                             placeholder="Project Title"
                             value={newProject.title}
                             onChange={(e) =>
@@ -917,9 +1017,17 @@ export default function AdminPortal() {
                               setNewProject({ ...newProject, category: e.target.value })
                             }
                           >
-                            <option value="AI / ML">AI / ML</option>
-                            <option value="Full Stack">Full Stack</option>
-                            <option value="Cloud / Backend">Cloud / Backend</option>
+                            {[
+                              'Backend',
+                              'Microservices',
+                              'Full Stack',
+                              'AI / Automation',
+                              'Deep Learning',
+                              'AI / ML',
+                              'Cloud / Backend',
+                            ].map((c) => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
                           </select>
                           <input
                             className={inputCls}
@@ -928,13 +1036,48 @@ export default function AdminPortal() {
                             onChange={(e) => setNewProject({ ...newProject, year: e.target.value })}
                           />
                         </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <input
+                            className={inputCls}
+                            placeholder="Status (e.g. Completed · Featured)"
+                            value={newProject.status}
+                            onChange={(e) =>
+                              setNewProject({ ...newProject, status: e.target.value })
+                            }
+                          />
+                          <input
+                            className={inputCls}
+                            placeholder="GitHub Repo URL"
+                            value={newProject.repoUrl}
+                            onChange={(e) =>
+                              setNewProject({ ...newProject, repoUrl: e.target.value })
+                            }
+                          />
+                          <input
+                            className={inputCls}
+                            placeholder="Live Demo URL (optional)"
+                            value={newProject.liveUrl}
+                            onChange={(e) =>
+                              setNewProject({ ...newProject, liveUrl: e.target.value })
+                            }
+                          />
+                        </div>
                         <textarea
                           rows={2}
                           className={inputCls}
-                          placeholder="Short project summary..."
+                          placeholder="Short project summary (shown on card)..."
                           value={newProject.summary}
                           onChange={(e) =>
                             setNewProject({ ...newProject, summary: e.target.value })
+                          }
+                        />
+                        <textarea
+                          rows={2}
+                          className={inputCls}
+                          placeholder="Detailed description (shown in modal & AI chatbot, optional)..."
+                          value={newProject.description}
+                          onChange={(e) =>
+                            setNewProject({ ...newProject, description: e.target.value })
                           }
                         />
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -959,7 +1102,7 @@ export default function AdminPortal() {
                           type="submit"
                           className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
                         >
-                          Publish Project
+                          {editingProjectId ? 'Update Project' : 'Publish Project'}
                         </button>
                       </form>
 
@@ -978,17 +1121,28 @@ export default function AdminPortal() {
                               </h4>
                               <p className="text-xs text-white/55 mt-1 line-clamp-2">{p.summary}</p>
                             </div>
-                            <button
-                              onClick={() => {
-                                updateSection('projects', (prev) =>
-                                  prev.filter((item) => item.id !== p.id)
-                                );
-                                showToast('Project removed.');
-                              }}
-                              className="p-2 rounded-lg border border-white/10 hover:border-red-500/40 text-white/50 hover:text-red-400 cursor-pointer shrink-0"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                onClick={() => handleStartEditProject(p)}
+                                title="Edit project"
+                                className="p-2 rounded-lg border border-white/10 hover:border-[rgba(var(--accent-rgb),0.45)] text-white/50 hover:text-[var(--accent-bright)] cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  updateSection('projects', (prev) =>
+                                    prev.filter((item) => item.id !== p.id)
+                                  );
+                                  if (editingProjectId === p.id) setEditingProjectId(null);
+                                  showToast('Project removed & syncing to AI.');
+                                }}
+                                title="Delete project"
+                                className="p-2 rounded-lg border border-white/10 hover:border-red-500/40 text-white/50 hover:text-red-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1015,10 +1169,11 @@ export default function AdminPortal() {
                                 setNewSkill({ ...newSkill, category: e.target.value })
                               }
                             >
-                              <option value="Frontend">Frontend</option>
-                              <option value="Backend">Backend</option>
-                              <option value="AI & Data">AI &amp; Data</option>
-                              <option value="Cloud & DevOps">Cloud &amp; DevOps</option>
+                              <option value="Languages & Core">Languages &amp; Core</option>
+                              <option value="Backend & Microservices">Backend &amp; Microservices</option>
+                              <option value="Frontend & Databases">Frontend &amp; Databases</option>
+                              <option value="AI, ML & Research">AI, ML &amp; Research</option>
+                              <option value="Tools & Cloud">Tools &amp; Cloud</option>
                             </select>
                             <input
                               type="number"
@@ -1542,15 +1697,19 @@ export default function AdminPortal() {
                         <h3 className="font-display text-xl uppercase text-white">
                           Social &amp; Contact Links
                         </h3>
-                        {['email', 'github', 'linkedin', 'twitter'].map((key) => (
+                        {['email', 'phone', 'github', 'linkedin', 'twitter'].map((key) => (
                           <div key={key}>
                             <label className={labelCls}>{key}</label>
                             <input
                               className={inputCls}
-                              value={portfolio.socials[key]}
-                              onChange={(e) =>
-                                updateSection('socials', (p) => ({ ...p, [key]: e.target.value }))
-                              }
+                              value={portfolio.socials[key] || ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                updateSection('socials', (p) => ({ ...p, [key]: val }));
+                                if (key === 'email' || key === 'phone') {
+                                  updateSection('about', (a) => ({ ...a, [key]: val }));
+                                }
+                              }}
                             />
                           </div>
                         ))}

@@ -4,6 +4,41 @@
  * server is offline, so visitors always get an instant, accurate answer.
  */
 
+export async function fetchLivePortfolio(apiBaseUrl = '') {
+  const base = (apiBaseUrl || '').replace(/\/$/, '');
+  const endpoint = base ? `${base}/api/portfolio` : '/api/portfolio';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(endpoint, { signal: controller.signal });
+    clearTimeout(timer);
+    if (res.status === 204 || !res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLivePortfolio(apiBaseUrl = '', portfolioData) {
+  const base = (apiBaseUrl || '').replace(/\/$/, '');
+  const endpoint = base ? `${base}/api/portfolio` : '/api/portfolio';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(endpoint, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(portfolioData),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return { saved: false };
+    return await res.json();
+  } catch {
+    return { saved: false };
+  }
+}
+
 export async function checkBackendHealth(apiBaseUrl = '') {
   const base = (apiBaseUrl || '').replace(/\/$/, '');
   const endpoint = base ? `${base}/api/chat/health` : '/api/chat/health';
