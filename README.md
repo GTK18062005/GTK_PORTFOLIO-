@@ -1,6 +1,8 @@
-# Tharun Kumar Gangavarapu — AI Portfolio & Spring Boot Hybrid RAG Chatbot
+# Tharun Kumar Gangavarapu — Full-Stack Database-Backed AI Portfolio
 
-Full-stack developer portfolio combining a **React + Vite + Tailwind CSS** frontend (with Admin CMS & Unanswered Questions trainer) and a dedicated **Spring Boot 3.4 (Java 21)** **Hybrid Vector RAG AI Chatbot** backend powered by **Gemini (`gemini-3.1-flash-lite` + `gemini-embedding-001`)**, **Supabase PostgreSQL**, and **Gmail SMTP**.
+Full-stack developer portfolio combining a **React 18 + Vite 6 + Tailwind CSS** frontend (with `React.lazy` code splitting, server-side pagination/search, and an authenticated Admin CMS) and a **Spring Boot 3.4 (Java 21)** backend backed by **normalized Supabase PostgreSQL tables**, **BCrypt + HMAC-SHA256 Bearer auth**, **Gemini AI**, **Hybrid RAG**, and **Gmail SMTP**.
+
+Every portfolio section (Hero/Profile/Stats/Theme, Featured Projects, Additional Projects, Skills, Experience/Education, Achievements, Certifications, Chatbot config & FAQs, Contact Inbox, Chat Logs, Unanswered Questions, and Admin Credentials) is stored in PostgreSQL and synced across all browsers, devices, and accounts.
 
 ---
 
@@ -8,40 +10,59 @@ Full-stack developer portfolio combining a **React + Vite + Tailwind CSS** front
 
 ```text
 tharun_portifilio/
-├── render.yaml                  # Render Blueprint for 1-click backend Docker deploy
-├── .gitignore                   # Ignores node_modules, target, dist, and all .env secrets
+├── render.yaml                  # Render Blueprint for backend Docker deploy
+├── .gitignore                   # Ignores node_modules, target, dist, and .env secrets
 ├── frontend/                    # React 18 + Vite 6 + Tailwind v4 + Framer Motion
-│   ├── vercel.json              # SPA rewrites + security headers for Vercel
+│   ├── netlify.toml             # Netlify SPA redirect & build config (publish = dist)
+│   ├── vercel.json              # Vercel SPA rewrites + security headers
 │   ├── .env.example             # VITE_API_BASE_URL template
 │   ├── public/
 │   │   ├── favicon.svg
 │   │   └── hero-portrait.jpg
 │   └── src/
-│       ├── components/          # Navbar, Hero, PortfolioSections, ChatbotWidget, AdminPortal
-│       ├── context/             # PortfolioContext (CMS state, unanswered queue, admin auth)
-│       ├── data/                # defaultPortfolio.js (real profile, 8 projects, MSAF-Net, certs)
-│       └── services/            # chatService.js (RAG chat, unanswered sync, SMTP escalation)
-└── backend/                     # Spring Boot 3.4 + Java 21 (Dedicated AI Chatbot API)
-    ├── Dockerfile               # Multi-stage Java 21 container build (non-root, healthcheck)
+│       ├── components/          # Navbar, HeroSection, PortfolioSections, ChatbotWidget, AdminPortal
+│       ├── context/             # PortfolioContext (DB-first hydration, async CRUD, auth session)
+│       ├── data/                # defaultPortfolio.js (offline fallback seed)
+│       └── services/            # apiClient.js (REST + Bearer auth + no-store), chatService.js
+└── backend/                     # Spring Boot 3.4 + Java 21 (Portfolio CMS + AI Chatbot API)
+    ├── Dockerfile               # Multi-stage Java 21 container build
     ├── .dockerignore            # Keeps .env & build artifacts out of Docker image
     ├── .env.example             # Backend environment variables template
     ├── pom.xml
     ├── run-backend.ps1          # Local PowerShell launcher (loads .env + cached Maven)
     └── src/
         ├── main/java/com/tharun/chatbot/
-        │   ├── config/          # CorsConfig (supports wildcard origin patterns e.g. *.vercel.app)
-        │   ├── controller/      # ChatController (/api/chat, /rag/*, /unanswered/*, /escalate)
-        │   ├── entity/          # ChatLogEntity, UnansweredQuestionEntity (Supabase JPA)
-        │   ├── model/           # Request/Response DTOs
-        │   ├── rag/             # RagService, EmbeddingService, KnowledgeChunk, RetrievedChunk
+        │   ├── config/          # CorsConfig (merges baseline Netlify/Vercel/localhost + PUT/PATCH)
+        │   ├── controller/      # AuthController, PortfolioController, ChatController
+        │   ├── entity/          # Normalized JPA entities (projects, skills, experience, admin_users, etc.)
+        │   ├── rag/             # RagService (auto-syncs on every DB write), EmbeddingService
         │   ├── repository/      # Spring Data JPA repositories (@Profile("supabase"))
-        │   └── service/         # ChatbotService, EmailEscalationService
+        │   └── service/         # PortfolioDatabaseService, AdminAuthService, ChatbotService, EmailEscalationService
         ├── main/resources/
         │   ├── application.yml
         │   ├── application-supabase.yml
-        │   └── rag/knowledge-base.json   # 18 independent factual chunks
-        └── test/java/com/tharun/chatbot/ChatbotServiceTest.java
+        │   ├── portfolio-seed.json       # Idempotent initial seed (runs only when tables are empty)
+        │   └── rag/knowledge-base.json
+        └── test/java/com/tharun/chatbot/
+            ├── ChatbotServiceTest.java
+            └── PortfolioDatabaseAndAuthTest.java
 ```
+
+---
+
+## Database Tables (Supabase PostgreSQL)
+
+- `portfolio_state` — brand, hero, about, stats, tech strip, target roles, socials, chatbot config & custom FAQs
+- `projects` — featured projects (server-side pagination, category filter, and keyword search)
+- `additional_projects` — additional builds & experiments
+- `skills` — categorized technical skills with proficiency levels
+- `experience_entries` — internships, education & highlights
+- `achievements` — awards, hackathons, leadership & milestones
+- `certifications` — credentials & verification links
+- `contact_messages` — visitor inquiries (paginated admin inbox)
+- `admin_users` — BCrypt-hashed administrator credentials
+- `chat_logs` — chatbot conversation history
+- `unanswered_questions` — queries queued for Admin review & AI training
 
 ---
 
@@ -64,52 +85,76 @@ Open **`http://localhost:5173`**.
 
 ## Production Deployment
 
-### 1. Deploy Backend (`backend/`) to Render (Docker)
-1. Push this repo to GitHub *(verify `backend/.env` is NOT staged — it is gitignored)*.
-2. In **Render → New → Blueprint**, select this repo (it reads [render.yaml](render.yaml)) **or** create a **Web Service → Docker** with Root Directory `backend`.
-3. Add these **Environment Variables** in Render:
-   - `SPRING_PROFILES_ACTIVE` = `supabase`
-   - `DATABASE_URL` = `jdbc:postgresql://aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require&prepareThreshold=0`
-   - `DATABASE_USERNAME` = `postgres.<your-project-ref>`
-   - `DATABASE_PASSWORD` = `<your-rotated-supabase-password>`
-   - `GEMINI_API_KEY` = `<your-rotated-gemini-api-key>`
-   - `GEMINI_CHAT_MODEL` = `gemini-3.1-flash-lite`
-   - `GEMINI_EMBEDDING_MODEL` = `gemini-embedding-001`
-   - `MAIL_USERNAME` = `<your-gmail-address>`
-   - `MAIL_PASSWORD` = `<your-16-char-gmail-app-password-no-spaces>`
-   - `MAIL_TO` = `<receiving-email>`
-   - `ALLOWED_ORIGINS` = `https://<your-site>.vercel.app,https://*.vercel.app`
-4. Verify once deployed: `GET https://<your-backend>.onrender.com/api/chat/health`.
+### 1. Backend (`backend/`) on Render (Docker)
+Environment variables:
+- `SPRING_PROFILES_ACTIVE` = `supabase`
+- `DATABASE_URL` = `jdbc:postgresql://<supabase-pooler-host>:5432/postgres?sslmode=require&prepareThreshold=0`
+- `DATABASE_USERNAME` = `postgres.<project-ref>`
+- `DATABASE_PASSWORD` = `<supabase-password>`
+- `GEMINI_API_KEY` = `<gemini-api-key>`
+- `GEMINI_CHAT_MODEL` = `gemini-3.1-flash-lite`
+- `GEMINI_EMBEDDING_MODEL` = `gemini-embedding-001`
+- `MAIL_USERNAME` = `<gmail-address>`
+- `MAIL_PASSWORD` = `<16-char-gmail-app-password-no-spaces>`
+- `MAIL_TO` = `<receiving-email>`
+- `ALLOWED_ORIGINS` = `https://<your-site>.netlify.app,https://*.netlify.app,https://*.vercel.app`
+- `ADMIN_USERNAME` = `<optional-initial-admin-username>` *(used only when `admin_users` table is empty)*
+- `ADMIN_PASSWORD` = `<optional-initial-admin-password>` *(used only when `admin_users` table is empty)*
+- `ADMIN_TOKEN_SECRET` = `<long-random-hmac-secret>` *(recommended in production so Bearer sessions survive restarts)*
 
-### 2. Deploy Frontend (`frontend/`) to Vercel
-1. In **Vercel → Add New → Project**, import this repo.
-2. Set **Root Directory** to `frontend`.
-3. Add Environment Variable:
-   - `VITE_API_BASE_URL` = `https://<your-backend>.onrender.com`
-4. Deploy! [frontend/vercel.json](frontend/vercel.json) handles SPA routing and security headers automatically.
+Verify once deployed: `GET https://<your-backend>.onrender.com/api/chat/health`.
+
+### 2. Frontend (`frontend/`) on Netlify or Vercel
+- **Base / Root Directory:** `frontend`
+- **Build Command:** `npm run build`
+- **Publish / Output Directory:** `dist`
+- **Env Variable:** `VITE_API_BASE_URL` = `https://<your-backend>.onrender.com`
 
 ---
 
 ## API Endpoints
 
-| Method | Endpoint | Purpose |
-| :--- | :--- | :--- |
-| `GET` | `/api/chat/health` | Status, active LLM, RAG stats, Supabase & SMTP status |
-| `POST` | `/api/chat` | Hybrid RAG chat (`reply`, `unanswered`, `retrievedChunks`, `suggestions`) |
-| `GET` / `DELETE` | `/api/chat/history` | List or clear chat logs (persisted in Supabase) |
-| `POST` | `/api/chat/escalate` | Send visitor/recruiter email via Gmail SMTP |
-| `GET` | `/api/chat/unanswered` | List questions the AI couldn't answer yet |
-| `POST` | `/api/chat/unanswered/{id}/resolve` | Mark resolved & optionally train RAG with a new answer |
-| `DELETE` | `/api/chat/unanswered/{id}` | Delete an unanswered question |
-| `GET` | `/api/chat/rag/status` | Chunk count, embedded count, and mode |
-| `GET` | `/api/chat/rag/chunks` | Inspect all RAG chunks & metadata |
-| `POST` | `/api/chat/rag/search` | Raw Hybrid RAG retrieval test |
-| `POST` | `/api/chat/rag/ingest` | Ingest a new knowledge chunk live |
-| `POST` | `/api/chat/rag/reindex` | Re-embed all chunks with `gemini-embedding-001` |
+### Auth
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/login` | Public | Verify credentials (BCrypt) and issue signed 7-day Bearer token |
+| `GET` | `/api/auth/me` | Bearer | Validate current session token |
+| `PUT` | `/api/auth/credentials` | Bearer | Update admin username & password in `admin_users` |
+
+### Portfolio CMS & Public Reads
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/portfolio` | Public (`no-store`) | Full portfolio snapshot from PostgreSQL |
+| `PUT` | `/api/portfolio` | Bearer | Atomic full-portfolio import/replace |
+| `POST` | `/api/portfolio/reset` | Bearer | Reset all tables to `portfolio-seed.json` |
+| `GET` / `PUT` | `/api/profile` | Public / Bearer | Brand, hero, about, stats, techStrip, targetRoles, socials, chatbot |
+| `GET` | `/api/projects?category=&search=&page=0&size=6` | Public (`no-store`) | Server-side paginated & filtered projects |
+| `POST` / `PUT` / `DELETE` | `/api/projects[/{id}]` | Bearer | Manage featured projects (syncs RAG) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/additional-projects[/{id}]` | Public / Bearer | Manage additional projects |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/skills[/{id}]` | Public / Bearer | Manage skills (`?category=` filter supported) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/experience[/{id}]` | Public / Bearer | Manage experience & education |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/achievements[/{id}]` | Public / Bearer | Manage achievements |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/certifications[/{id}]` | Public / Bearer | Manage certifications |
+| `POST` | `/api/contact` | Public | Store contact message in PostgreSQL |
+| `GET` | `/api/messages?page=0&size=10` | Bearer | Paginated contact inbox |
+| `PATCH` / `DELETE` | `/api/messages/{id}[/read]` | Bearer | Mark read/unread or delete message |
+| `GET` | `/api/db/stats` | Public | Live row counts across portfolio tables |
+
+### AI Chatbot & RAG
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/chat/health` | Public | Status, Supabase connectivity & `databaseTables` counts |
+| `POST` | `/api/chat` | Public | AI portfolio chat (`reply`, `unanswered`, `suggestions`) |
+| `GET` / `DELETE` | `/api/chat/history` | Public / Bearer | View or clear chat logs |
+| `POST` | `/api/chat/escalate` | Public | Send email notification via Gmail SMTP |
+| `GET` | `/api/chat/unanswered` | Public | List unanswered visitor questions |
+| `POST` | `/api/chat/unanswered/{id}/resolve` | Bearer | Resolve & optionally train AI knowledge base |
+| `DELETE` | `/api/chat/unanswered/{id}` | Bearer | Delete an unanswered question |
+| `POST` | `/api/chat/rag/ingest` · `/api/chat/rag/reindex` | Bearer | Ingest custom chunks or re-embed vectors |
 
 ---
 
-## Security Checklist Before Going Public
-- Rotate your **Gemini API key**, **Supabase database password**, and **Gmail App Password** before deploying publicly (do not reuse keys pasted into chat).
-- Confirm `backend/.env` is ignored (`git status` should never list `.env`).
-- Change your Admin Console login immediately inside **Admin Access → Settings** (client-side CMS auth is for demo/personal editing; move admin routes behind Spring Security + JWT for multi-user production apps).
+## Security Checklist
+- Keep `backend/.env` local and gitignored — never commit secrets.
+- Change the initial Admin password inside **Admin Access → Settings** immediately after deployment, and configure `ADMIN_TOKEN_SECRET` in Render.
+- Rotate any API keys, DB passwords, or SMTP App Passwords that were previously shared outside environment settings.

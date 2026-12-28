@@ -2,15 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
+  AlertCircle,
+  Award,
   Bot,
   Briefcase,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  Database,
   Download,
   Eye,
   EyeOff,
   FolderKanban,
   HelpCircle,
   LayoutDashboard,
+  Loader2,
   Lock,
   LogOut,
   Mail,
@@ -18,6 +24,8 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Save,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -30,13 +38,10 @@ import {
 } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { ACCENT_PRESETS } from '../data/defaultPortfolio';
+import { apiClearChatHistory, apiReindexRag } from '../services/apiClient';
 import {
   checkBackendHealth,
-  clearBackendChatHistory,
-  deleteUnansweredOnBackend,
   fetchBackendChatHistory,
-  fetchUnansweredQuestions,
-  resolveUnansweredOnBackend,
 } from '../services/chatService';
 
 const TABS = [
@@ -44,43 +49,173 @@ const TABS = [
   { id: 'profile', label: 'Hero & Profile', icon: User },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'skills', label: 'Skills & Exp', icon: Briefcase },
+  { id: 'awards', label: 'Awards & Certs', icon: Award },
   { id: 'chatbot', label: 'AI Chatbot', icon: Bot },
   { id: 'unanswered', label: 'Unanswered', icon: HelpCircle },
   { id: 'inbox', label: 'Inbox', icon: Mail },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
+const PROJECT_CATEGORIES = [
+  'Backend',
+  'Microservices',
+  'Full Stack',
+  'AI / Automation',
+  'Deep Learning',
+  'AI / ML',
+  'Cloud / Backend',
+];
+
+const SKILL_CATEGORIES = [
+  'Languages & Core',
+  'Backend & Microservices',
+  'Frontend & Databases',
+  'AI, ML & Research',
+  'Tools & Cloud',
+];
+
+const EMPTY_PROJECT = {
+  title: '',
+  category: 'Backend',
+  status: 'Completed',
+  year: String(new Date().getFullYear()),
+  featured: true,
+  summary: '',
+  description: '',
+  techText: 'Java, Spring Boot, React',
+  metrics: '',
+  liveUrl: '',
+  repoUrl: '',
+};
+
+const EMPTY_ADDITIONAL = {
+  title: '',
+  description: '',
+  tech: '',
+  repoUrl: '',
+};
+
+const EMPTY_SKILL = {
+  name: '',
+  category: 'Backend & Microservices',
+  level: 85,
+};
+
+const EMPTY_EXP = {
+  role: '',
+  company: '',
+  period: '2026 — Present',
+  location: 'Remote',
+  summary: '',
+  bulletsText: '',
+};
+
+const EMPTY_ACHIEVEMENT = {
+  title: '',
+  meta: '',
+  description: '',
+};
+
+const EMPTY_CERT = {
+  title: '',
+  issuer: '',
+  credentialUrl: '',
+};
+
 const inputCls =
-  'w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/12 text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-[var(--accent)]';
+  'w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/12 text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-[var(--accent)] disabled:opacity-50';
 const labelCls =
   'block font-mono-tech text-[10px] uppercase tracking-[0.16em] text-white/50 mb-1.5';
 
+function buildProfileDraft(portfolio) {
+  return {
+    brand: {
+      initials: portfolio.brand?.initials || 'TK',
+      name: portfolio.brand?.name || '',
+      shortName: portfolio.brand?.shortName || '',
+      fullName: portfolio.brand?.fullName || '',
+    },
+    hero: {
+      eyebrow: portfolio.hero?.eyebrow || '',
+      headlineLine1: portfolio.hero?.headlineLine1 || '',
+      headlineLine2: portfolio.hero?.headlineLine2 || '',
+      headlineLine3: portfolio.hero?.headlineLine3 || '',
+      subtitle: portfolio.hero?.subtitle || '',
+      availability: portfolio.hero?.availability || '',
+      resumeUrl: portfolio.hero?.resumeUrl || '',
+      portraitUrl: portfolio.hero?.portraitUrl || '/hero-portrait.jpg',
+    },
+    about: {
+      heading: portfolio.about?.heading || '',
+      bio: portfolio.about?.bio || '',
+      location: portfolio.about?.location || '',
+      preferredLocations: portfolio.about?.preferredLocations || '',
+    },
+    stats: Array.isArray(portfolio.stats) ? portfolio.stats.map((s) => ({ ...s })) : [],
+    techStripText: Array.isArray(portfolio.techStrip) ? portfolio.techStrip.join(', ') : '',
+    targetRolesText: Array.isArray(portfolio.targetRoles) ? portfolio.targetRoles.join(', ') : '',
+  };
+}
+
+function buildChatbotDraft(chatbot) {
+  return {
+    botName: chatbot?.botName || '',
+    tagline: chatbot?.tagline || '',
+    welcomeMessage: chatbot?.welcomeMessage || '',
+    systemPrompt: chatbot?.systemPrompt || '',
+    quickPromptsText: Array.isArray(chatbot?.quickPrompts)
+      ? chatbot.quickPrompts.join('\n')
+      : '',
+  };
+}
+
 export default function AdminPortal() {
   const {
+    apiBaseUrl,
     portfolio,
-    updateSection,
-    resetPortfolio,
-    importPortfolio,
-    messages,
+    syncStatus,
+    syncError,
+    refreshPortfolioFromDb,
+    saveProfileToDb,
+    createProjectDb,
+    updateProjectDb,
+    deleteProjectDb,
+    createAdditionalDb,
+    updateAdditionalDb,
+    deleteAdditionalDb,
+    createSkillDb,
+    updateSkillDb,
+    deleteSkillDb,
+    createExperienceDb,
+    updateExperienceDb,
+    deleteExperienceDb,
+    createAchievementDb,
+    updateAchievementDb,
+    deleteAchievementDb,
+    createCertificationDb,
+    updateCertificationDb,
+    deleteCertificationDb,
+    importPortfolioDb,
+    resetPortfolioDb,
+    messagesPage,
     unreadCount,
-    markMessageRead,
-    deleteMessage,
-    localChatLogs,
-    clearLocalChatLogs,
+    loadMessagesPage,
+    markMessageReadDb,
+    deleteMessageDb,
     unansweredQuestions,
     pendingUnansweredCount,
-    resolveUnansweredLocal,
-    deleteUnansweredLocal,
-    adminAuth,
+    refreshUnansweredDb,
+    resolveUnansweredDb,
+    deleteUnansweredDb,
+    localChatLogs,
+    clearLocalChatLogs,
+    adminUsername,
     isAdminAuthenticated,
     loginAdmin,
     logoutAdmin,
-    updateAdminCredentials,
-    resetAdminCredentials,
+    updateAdminCredentialsDb,
     isAdminOpen,
     setIsAdminOpen,
-    syncStatus,
-    forceSyncPortfolio,
   } = usePortfolio();
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -88,48 +223,60 @@ export default function AdminPortal() {
   const [loginPass, setLoginPass] = useState('');
   const [showLoginPass, setShowLoginPass] = useState(false);
   const [loginError, setLoginError] = useState('');
-  const [toast, setToast] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const [backendHealth, setBackendHealth] = useState({ online: false, provider: 'checking' });
+  const [toast, setToast] = useState(null); // { type: 'success'|'error', text: string }
+  const [busyKey, setBusyKey] = useState('');
+
+  const [backendHealth, setBackendHealth] = useState({
+    online: false,
+    provider: 'checking',
+    supabaseConnected: false,
+    databaseTables: null,
+  });
   const [backendLogs, setBackendLogs] = useState([]);
-  const [backendUnanswered, setBackendUnanswered] = useState([]);
-  const [answeringId, setAnsweringId] = useState(null);
-  const [answerDraft, setAnswerDraft] = useState({ keywords: '', answer: '' });
+  const [reindexMsg, setReindexMsg] = useState(null);
 
-  // Project draft (+ edit mode)
+  // Draft states for explicit DB save buttons
+  const [profileDraft, setProfileDraft] = useState(() => buildProfileDraft(portfolio));
+  const [chatbotDraft, setChatbotDraft] = useState(() => buildChatbotDraft(portfolio.chatbot));
+  const [socialsDraft, setSocialsDraft] = useState(() => ({ ...(portfolio.socials || {}) }));
+
+  // Projects CRUD
+  const [projectSearch, setProjectSearch] = useState('');
   const [editingProjectId, setEditingProjectId] = useState(null);
-  const [newProject, setNewProject] = useState({
-    title: '',
-    category: 'Backend',
-    status: 'Completed',
-    year: String(new Date().getFullYear()),
-    summary: '',
-    description: '',
-    techText: 'Java, Spring Boot, React',
-    metrics: '',
-    liveUrl: '',
-    repoUrl: '',
-  });
+  const [projectForm, setProjectForm] = useState(EMPTY_PROJECT);
 
-  // Skill draft
-  const [newSkill, setNewSkill] = useState({ name: '', category: 'Backend & Microservices', level: 85 });
+  // Additional projects CRUD
+  const [editingAdditionalId, setEditingAdditionalId] = useState(null);
+  const [additionalForm, setAdditionalForm] = useState(EMPTY_ADDITIONAL);
 
-  // Experience draft (+ edit mode)
+  // Skills CRUD
+  const [editingSkillId, setEditingSkillId] = useState(null);
+  const [skillForm, setSkillForm] = useState(EMPTY_SKILL);
+
+  // Experience CRUD
   const [editingExpId, setEditingExpId] = useState(null);
-  const [newExp, setNewExp] = useState({
-    role: '',
-    company: '',
-    period: '2026 — Present',
-    location: 'Remote',
-    summary: '',
-  });
+  const [expForm, setExpForm] = useState(EMPTY_EXP);
+
+  // Achievements CRUD
+  const [editingAchId, setEditingAchId] = useState(null);
+  const [achForm, setAchForm] = useState(EMPTY_ACHIEVEMENT);
+
+  // Certifications CRUD
+  const [editingCertId, setEditingCertId] = useState(null);
+  const [certForm, setCertForm] = useState(EMPTY_CERT);
 
   // FAQ draft
   const [newFaq, setNewFaq] = useState({ keywords: '', question: '', answer: '' });
 
-  // Password change draft
+  // Unanswered draft
+  const [answeringId, setAnsweringId] = useState(null);
+  const [answerDraft, setAnswerDraft] = useState({ keywords: '', answer: '' });
+
+  // Admin credentials form
   const [credForm, setCredForm] = useState({
-    username: adminAuth.username,
+    username: '',
     currentPassword: '',
     newPassword: '',
     confirmPassword: '',
@@ -141,112 +288,79 @@ export default function AdminPortal() {
   });
   const [credFeedback, setCredFeedback] = useState(null);
 
-  // Keep Settings username field synced with saved credentials
-  useEffect(() => {
-    setCredForm((prev) => ({ ...prev, username: adminAuth.username || '' }));
-  }, [adminAuth.username, isAdminOpen]);
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2600);
+  const notify = (text, type = 'success') => {
+    setToast({ text, type });
+    setTimeout(() => {
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 3600);
   };
 
-  const refreshBackend = async () => {
-    const health = await checkBackendHealth(portfolio.chatbot.apiBaseUrl);
+  // Hydrate drafts whenever Admin opens
+  useEffect(() => {
+    if (isAdminOpen) {
+      setProfileDraft(buildProfileDraft(portfolio));
+      setChatbotDraft(buildChatbotDraft(portfolio.chatbot));
+      setSocialsDraft({ ...(portfolio.socials || {}) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdminOpen]);
+
+  useEffect(() => {
+    setCredForm((prev) => ({ ...prev, username: adminUsername || '' }));
+  }, [adminUsername, isAdminOpen]);
+
+  const refreshAllAdminData = async () => {
+    setBusyKey('refresh-all');
+    const [health] = await Promise.all([
+      checkBackendHealth(apiBaseUrl),
+      refreshPortfolioFromDb(),
+      refreshUnansweredDb(),
+      loadMessagesPage(messagesPage.page || 0, 10),
+    ]);
     setBackendHealth(health);
     if (health.online) {
-      const history = await fetchBackendChatHistory(portfolio.chatbot.apiBaseUrl);
+      const history = await fetchBackendChatHistory(apiBaseUrl);
       if (Array.isArray(history)) setBackendLogs(history);
-      const uq = await fetchUnansweredQuestions(portfolio.chatbot.apiBaseUrl);
-      if (Array.isArray(uq)) setBackendUnanswered(uq);
     }
+    setBusyKey('');
   };
 
-  // Merge backend + local unanswered questions without duplicates
-  const allUnanswered = (() => {
-    const seen = new Set();
-    const merged = [];
-    for (const item of [...backendUnanswered, ...unansweredQuestions]) {
-      const key = (item.question || '').trim().toLowerCase();
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      merged.push(item);
+  const refreshHealthAndLogs = async () => {
+    const health = await checkBackendHealth(apiBaseUrl);
+    setBackendHealth(health);
+    if (health.online) {
+      const history = await fetchBackendChatHistory(apiBaseUrl);
+      if (Array.isArray(history)) setBackendLogs(history);
     }
-    return merged;
-  })();
-  const totalPendingUnanswered = Math.max(
-    pendingUnansweredCount,
-    allUnanswered.filter((q) => q.status === 'pending').length
-  );
-
-  const handleResolveUnanswered = async (item, teachAi = false) => {
-    const answerText = teachAi ? answerDraft.answer.trim() : '';
-    if (teachAi && !answerText) {
-      showToast('Please enter an answer before training AI.');
-      return;
-    }
-    if (teachAi) {
-      const kw =
-        answerDraft.keywords.trim() ||
-        item.question
-          .toLowerCase()
-          .replace(/[^a-z0-9\s]/g, '')
-          .split(/\s+/)
-          .filter((w) => w.length >= 4)
-          .slice(0, 4)
-          .join(', ');
-      updateSection('chatbot', (prev) => ({
-        ...prev,
-        customFaqs: [
-          { id: `faq-${Date.now()}`, keywords: kw, question: item.question, answer: answerText },
-          ...(prev.customFaqs || []),
-        ],
-      }));
-    }
-    resolveUnansweredLocal(item.id);
-    setBackendUnanswered((prev) =>
-      prev.map((q) => (q.id === item.id ? { ...q, status: 'resolved' } : q))
-    );
-    await resolveUnansweredOnBackend(portfolio.chatbot.apiBaseUrl, item.id, {
-      answer: answerText,
-      category: 'faq',
-      title: item.question.slice(0, 60),
-    });
-    setAnsweringId(null);
-    setAnswerDraft({ keywords: '', answer: '' });
-    showToast(teachAi ? 'Answered & added to AI knowledge base!' : 'Marked as resolved.');
-  };
-
-  const handleDeleteUnanswered = async (item) => {
-    deleteUnansweredLocal(item.id);
-    setBackendUnanswered((prev) => prev.filter((q) => q.id !== item.id));
-    await deleteUnansweredOnBackend(portfolio.chatbot.apiBaseUrl, item.id);
-    showToast('Question deleted.');
   };
 
   useEffect(() => {
     if (isAdminOpen && isAdminAuthenticated) {
-      refreshBackend();
+      refreshAllAdminData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdminOpen, isAdminAuthenticated]);
 
-  const handleLogin = (e) => {
+  // ─── Auth handlers ────────────────────────────────────────────────────────
+  const handleLogin = async (e) => {
     e.preventDefault();
     if (!loginUser.trim() || !loginPass) {
       setLoginError('Please enter both username and password.');
       return;
     }
-    if (loginAdmin(loginUser, loginPass)) {
-      setLoginError('');
+    setIsLoggingIn(true);
+    setLoginError('');
+    const res = await loginAdmin(loginUser.trim(), loginPass);
+    setIsLoggingIn(false);
+    if (res.ok) {
       setLoginPass('');
-      showToast('Welcome back, Admin.');
+      notify('Signed in to database console.');
     } else {
-      setLoginError('Invalid username or password.');
+      setLoginError(res.error || 'Invalid username or password.');
     }
   };
 
-  const handleUpdateCredentials = (e) => {
+  const handleUpdateCredentials = async (e) => {
     e.preventDefault();
     setCredFeedback(null);
 
@@ -256,11 +370,7 @@ export default function AdminPortal() {
       return;
     }
     if (!credForm.currentPassword) {
-      setCredFeedback({ type: 'error', text: 'Please enter your current password to confirm changes.' });
-      return;
-    }
-    if (credForm.currentPassword !== adminAuth.passwordHash) {
-      setCredFeedback({ type: 'error', text: 'Current password is incorrect.' });
+      setCredFeedback({ type: 'error', text: 'Enter your current password to confirm changes.' });
       return;
     }
     if (!credForm.newPassword || credForm.newPassword.length < 4) {
@@ -272,109 +382,178 @@ export default function AdminPortal() {
       return;
     }
 
-    updateAdminCredentials(nextUser, credForm.newPassword);
-    setCredForm({
-      username: nextUser,
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    });
-    setCredFeedback({
-      type: 'success',
-      text: `Saved! Your Admin login is now "${nextUser}" with your updated password.`,
-    });
-    showToast('Admin credentials updated.');
+    setBusyKey('creds');
+    const res = await updateAdminCredentialsDb(
+      credForm.currentPassword,
+      nextUser,
+      credForm.newPassword
+    );
+    setBusyKey('');
+
+    if (res.ok) {
+      setCredForm({
+        username: res.username || nextUser,
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+      setCredFeedback({
+        type: 'success',
+        text: `Updated in database. Active login is now "${res.username || nextUser}".`,
+      });
+      notify('Admin credentials saved to database.');
+    } else {
+      setCredFeedback({ type: 'error', text: res.error || 'Could not update credentials.' });
+    }
   };
 
+  // ─── Backup / Import / Reset ──────────────────────────────────────────────
   const handleExportJson = () => {
     const blob = new Blob([JSON.stringify(portfolio, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `portfolio-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Backup exported as JSON.');
+    notify('Backup exported as JSON.');
   };
 
   const handleImportJson = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        importPortfolio(JSON.parse(String(reader.result)));
-        showToast('Portfolio JSON imported successfully.');
+        const parsed = JSON.parse(String(reader.result));
+        setBusyKey('import');
+        const res = await importPortfolioDb(parsed);
+        setBusyKey('');
+        if (res.ok) {
+          setProfileDraft(buildProfileDraft(res.data?.portfolio || parsed));
+          setChatbotDraft(buildChatbotDraft((res.data?.portfolio || parsed).chatbot));
+          setSocialsDraft({ ...((res.data?.portfolio || parsed).socials || {}) });
+          notify('Imported JSON and saved all tables to database.');
+        } else {
+          notify(res.error || 'Database import failed.', 'error');
+        }
       } catch {
-        showToast('Invalid JSON file.');
+        notify('Invalid JSON file.', 'error');
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
+  const handleResetDb = async () => {
+    if (!window.confirm('Reset all database tables back to the default portfolio seed?')) return;
+    setBusyKey('reset');
+    const res = await resetPortfolioDb();
+    setBusyKey('');
+    if (res.ok) {
+      const fresh = res.data || portfolio;
+      setProfileDraft(buildProfileDraft(fresh));
+      setChatbotDraft(buildChatbotDraft(fresh.chatbot));
+      setSocialsDraft({ ...(fresh.socials || {}) });
+      notify('Database reset to default seed.');
+    } else {
+      notify(res.error || 'Failed to reset database.', 'error');
+    }
+  };
+
+  // ─── Profile Save ─────────────────────────────────────────────────────────
   const handlePortraitUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      updateSection('hero', (prev) => ({ ...prev, portraitUrl: String(reader.result) }));
-      showToast('Hero portrait updated.');
+      setProfileDraft((d) => ({
+        ...d,
+        hero: { ...d.hero, portraitUrl: String(reader.result) },
+      }));
+      notify('Portrait loaded — click "Save Profile to Database" to persist.');
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
-  const handleAddProject = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!newProject.title.trim() || !newProject.summary.trim()) {
-      showToast('Project title and summary are required.');
+    setBusyKey('profile');
+    const techStrip = profileDraft.techStripText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const targetRoles = profileDraft.targetRolesText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const payload = {
+      brand: { ...portfolio.brand, ...profileDraft.brand },
+      hero: { ...portfolio.hero, ...profileDraft.hero },
+      about: { ...portfolio.about, ...profileDraft.about },
+      stats: profileDraft.stats,
+      techStrip,
+      targetRoles,
+    };
+
+    const res = await saveProfileToDb(payload);
+    setBusyKey('');
+    if (res.ok) {
+      notify('Hero & Profile saved to database.');
+    } else {
+      notify(res.error || 'Failed to save profile.', 'error');
+    }
+  };
+
+  // ─── Projects CRUD ────────────────────────────────────────────────────────
+  const handleSaveProject = async (e) => {
+    e.preventDefault();
+    if (!projectForm.title.trim() || !projectForm.summary.trim()) {
+      notify('Project title and summary are required.', 'error');
       return;
     }
-    const projectObj = {
-      id: editingProjectId || `p-${Date.now()}`,
-      title: newProject.title.trim(),
-      category: newProject.category,
-      status: newProject.status.trim() || 'Completed',
-      year: newProject.year.trim() || String(new Date().getFullYear()),
-      featured: true,
-      summary: newProject.summary.trim(),
-      description: (newProject.description || newProject.summary).trim(),
-      tech: newProject.techText
+    const payload = {
+      title: projectForm.title.trim(),
+      category: projectForm.category,
+      status: projectForm.status.trim() || 'Completed',
+      year: projectForm.year.trim() || String(new Date().getFullYear()),
+      featured: Boolean(projectForm.featured),
+      summary: projectForm.summary.trim(),
+      description: (projectForm.description || projectForm.summary).trim(),
+      tech: projectForm.techText
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean),
-      metrics: newProject.metrics.trim(),
-      liveUrl: newProject.liveUrl.trim() || newProject.repoUrl.trim() || '#',
-      repoUrl: newProject.repoUrl.trim() || '#',
+      metrics: projectForm.metrics.trim(),
+      liveUrl: projectForm.liveUrl.trim() || projectForm.repoUrl.trim() || '#',
+      repoUrl: projectForm.repoUrl.trim() || '#',
     };
 
-    updateSection('projects', (prev) =>
-      editingProjectId
-        ? prev.map((item) => (item.id === editingProjectId ? projectObj : item))
-        : [projectObj, ...prev]
-    );
-    setEditingProjectId(null);
-    setNewProject({
-      title: '',
-      category: 'Backend',
-      status: 'Completed',
-      year: String(new Date().getFullYear()),
-      summary: '',
-      description: '',
-      techText: 'Java, Spring Boot, React',
-      metrics: '',
-      liveUrl: '',
-      repoUrl: '',
-    });
-    showToast(editingProjectId ? 'Project updated & syncing to AI!' : 'Project added & syncing to AI!');
+    setBusyKey('project');
+    const res = editingProjectId
+      ? await updateProjectDb(editingProjectId, payload)
+      : await createProjectDb(payload);
+    setBusyKey('');
+
+    if (res.ok) {
+      setEditingProjectId(null);
+      setProjectForm(EMPTY_PROJECT);
+      notify(editingProjectId ? 'Project updated in database.' : 'Project saved to database.');
+    } else {
+      notify(res.error || 'Failed to save project.', 'error');
+    }
   };
 
   const handleStartEditProject = (p) => {
     setEditingProjectId(p.id);
-    setNewProject({
+    setProjectForm({
       title: p.title || '',
       category: p.category || 'Backend',
       status: p.status || '',
       year: p.year || String(new Date().getFullYear()),
+      featured: p.featured !== false,
       summary: p.summary || '',
       description: p.description || p.summary || '',
       techText: Array.isArray(p.tech) ? p.tech.join(', ') : p.tech || '',
@@ -384,66 +563,447 @@ export default function AdminPortal() {
     });
   };
 
-  const handleAddSkill = (e) => {
-    e.preventDefault();
-    if (!newSkill.name.trim()) {
-      showToast('Enter a skill name first.');
-      return;
+  const handleDeleteProject = async (id) => {
+    if (!window.confirm('Delete this project from the database?')) return;
+    setBusyKey(`del-p-${id}`);
+    const res = await deleteProjectDb(id);
+    setBusyKey('');
+    if (res.ok) {
+      if (editingProjectId === id) {
+        setEditingProjectId(null);
+        setProjectForm(EMPTY_PROJECT);
+      }
+      notify('Project deleted from database.');
+    } else {
+      notify(res.error || 'Delete failed.', 'error');
     }
-    const clampedLevel = Math.max(10, Math.min(100, Number(newSkill.level) || 80));
-    updateSection('skills', (prev) => [
-      ...prev,
-      { id: `sk-${Date.now()}`, name: newSkill.name.trim(), category: newSkill.category, level: clampedLevel },
-    ]);
-    setNewSkill({ name: '', category: newSkill.category, level: 85 });
-    showToast('Skill added & syncing to AI!');
   };
 
-  const handleAddExp = (e) => {
+  // ─── Additional Projects CRUD ─────────────────────────────────────────────
+  const handleSaveAdditional = async (e) => {
     e.preventDefault();
-    if (!newExp.role.trim() || !newExp.company.trim()) {
-      showToast('Role and company/institution are required.');
+    if (!additionalForm.title.trim()) {
+      notify('Additional project title is required.', 'error');
       return;
     }
-    if (editingExpId) {
-      updateSection('experience', (prev) =>
-        prev.map((item) =>
-          item.id === editingExpId
-            ? { ...item, ...newExp, role: newExp.role.trim(), company: newExp.company.trim() }
-            : item
-        )
-      );
-      setEditingExpId(null);
-      showToast('Experience entry updated!');
+    const payload = {
+      title: additionalForm.title.trim(),
+      description: additionalForm.description.trim(),
+      tech: additionalForm.tech.trim(),
+      repoUrl: additionalForm.repoUrl.trim(),
+    };
+    setBusyKey('additional');
+    const res = editingAdditionalId
+      ? await updateAdditionalDb(editingAdditionalId, payload)
+      : await createAdditionalDb(payload);
+    setBusyKey('');
+    if (res.ok) {
+      setEditingAdditionalId(null);
+      setAdditionalForm(EMPTY_ADDITIONAL);
+      notify(editingAdditionalId ? 'Additional project updated.' : 'Additional project added.');
     } else {
-      updateSection('experience', (prev) => [
-        { id: `ex-${Date.now()}`, ...newExp, role: newExp.role.trim(), company: newExp.company.trim(), bullets: [] },
-        ...prev,
-      ]);
-      showToast('Experience entry added!');
+      notify(res.error || 'Failed to save additional project.', 'error');
     }
-    setNewExp({
-      role: '',
-      company: '',
-      period: '2026 — Present',
-      location: 'Remote',
-      summary: '',
+  };
+
+  const handleDeleteAdditional = async (id) => {
+    setBusyKey(`del-ap-${id}`);
+    const res = await deleteAdditionalDb(id);
+    setBusyKey('');
+    if (res.ok) {
+      if (editingAdditionalId === id) {
+        setEditingAdditionalId(null);
+        setAdditionalForm(EMPTY_ADDITIONAL);
+      }
+      notify('Additional project deleted.');
+    } else {
+      notify(res.error || 'Delete failed.', 'error');
+    }
+  };
+
+  // ─── Skills CRUD ──────────────────────────────────────────────────────────
+  const handleSaveSkill = async (e) => {
+    e.preventDefault();
+    if (!skillForm.name.trim()) {
+      notify('Enter a skill name first.', 'error');
+      return;
+    }
+    const payload = {
+      name: skillForm.name.trim(),
+      category: skillForm.category,
+      level: Math.max(10, Math.min(100, Number(skillForm.level) || 80)),
+    };
+    setBusyKey('skill');
+    const res = editingSkillId
+      ? await updateSkillDb(editingSkillId, payload)
+      : await createSkillDb(payload);
+    setBusyKey('');
+    if (res.ok) {
+      setEditingSkillId(null);
+      setSkillForm({ ...EMPTY_SKILL, category: payload.category });
+      notify(editingSkillId ? 'Skill updated in database.' : 'Skill added to database.');
+    } else {
+      notify(res.error || 'Failed to save skill.', 'error');
+    }
+  };
+
+  const handleDeleteSkill = async (id) => {
+    setBusyKey(`del-sk-${id}`);
+    const res = await deleteSkillDb(id);
+    setBusyKey('');
+    if (res.ok) {
+      if (editingSkillId === id) {
+        setEditingSkillId(null);
+        setSkillForm(EMPTY_SKILL);
+      }
+      notify('Skill deleted from database.');
+    } else {
+      notify(res.error || 'Delete failed.', 'error');
+    }
+  };
+
+  // ─── Experience CRUD ──────────────────────────────────────────────────────
+  const handleSaveExp = async (e) => {
+    e.preventDefault();
+    if (!expForm.role.trim() || !expForm.company.trim()) {
+      notify('Role and company/institution are required.', 'error');
+      return;
+    }
+    const bullets = expForm.bulletsText
+      .split('\n')
+      .map((b) => b.trim())
+      .filter(Boolean);
+    const payload = {
+      role: expForm.role.trim(),
+      company: expForm.company.trim(),
+      period: expForm.period.trim(),
+      location: expForm.location.trim(),
+      summary: expForm.summary.trim(),
+      bullets,
+    };
+    setBusyKey('exp');
+    const res = editingExpId
+      ? await updateExperienceDb(editingExpId, payload)
+      : await createExperienceDb(payload);
+    setBusyKey('');
+    if (res.ok) {
+      setEditingExpId(null);
+      setExpForm(EMPTY_EXP);
+      notify(editingExpId ? 'Experience updated in database.' : 'Experience added to database.');
+    } else {
+      notify(res.error || 'Failed to save experience.', 'error');
+    }
+  };
+
+  const handleStartEditExp = (ex) => {
+    setEditingExpId(ex.id);
+    setExpForm({
+      role: ex.role || '',
+      company: ex.company || '',
+      period: ex.period || '',
+      location: ex.location || '',
+      summary: ex.summary || '',
+      bulletsText: Array.isArray(ex.bullets) ? ex.bullets.join('\n') : '',
     });
   };
 
-  const handleAddFaq = (e) => {
-    e.preventDefault();
-    if (!newFaq.keywords.trim() || !newFaq.answer.trim()) return;
-    updateSection('chatbot', (prev) => ({
-      ...prev,
-      customFaqs: [
-        { id: `faq-${Date.now()}`, ...newFaq },
-        ...(prev.customFaqs || []),
-      ],
-    }));
-    setNewFaq({ keywords: '', question: '', answer: '' });
-    showToast('AI FAQ rule saved — chatbot knows it immediately!');
+  const handleDeleteExp = async (id) => {
+    setBusyKey(`del-ex-${id}`);
+    const res = await deleteExperienceDb(id);
+    setBusyKey('');
+    if (res.ok) {
+      if (editingExpId === id) {
+        setEditingExpId(null);
+        setExpForm(EMPTY_EXP);
+      }
+      notify('Experience deleted from database.');
+    } else {
+      notify(res.error || 'Delete failed.', 'error');
+    }
   };
+
+  // ─── Achievements CRUD ────────────────────────────────────────────────────
+  const handleSaveAchievement = async (e) => {
+    e.preventDefault();
+    if (!achForm.title.trim()) {
+      notify('Achievement title is required.', 'error');
+      return;
+    }
+    const payload = {
+      title: achForm.title.trim(),
+      meta: achForm.meta.trim(),
+      description: achForm.description.trim(),
+    };
+    setBusyKey('ach');
+    const res = editingAchId
+      ? await updateAchievementDb(editingAchId, payload)
+      : await createAchievementDb(payload);
+    setBusyKey('');
+    if (res.ok) {
+      setEditingAchId(null);
+      setAchForm(EMPTY_ACHIEVEMENT);
+      notify(editingAchId ? 'Achievement updated.' : 'Achievement saved to database.');
+    } else {
+      notify(res.error || 'Failed to save achievement.', 'error');
+    }
+  };
+
+  const handleDeleteAchievement = async (id) => {
+    setBusyKey(`del-ac-${id}`);
+    const res = await deleteAchievementDb(id);
+    setBusyKey('');
+    if (res.ok) {
+      if (editingAchId === id) {
+        setEditingAchId(null);
+        setAchForm(EMPTY_ACHIEVEMENT);
+      }
+      notify('Achievement deleted.');
+    } else {
+      notify(res.error || 'Delete failed.', 'error');
+    }
+  };
+
+  // ─── Certifications CRUD ──────────────────────────────────────────────────
+  const handleSaveCert = async (e) => {
+    e.preventDefault();
+    if (!certForm.title.trim() || !certForm.issuer.trim()) {
+      notify('Certificate title and issuer are required.', 'error');
+      return;
+    }
+    const payload = {
+      title: certForm.title.trim(),
+      issuer: certForm.issuer.trim(),
+      credentialUrl: certForm.credentialUrl.trim(),
+    };
+    setBusyKey('cert');
+    const res = editingCertId
+      ? await updateCertificationDb(editingCertId, payload)
+      : await createCertificationDb(payload);
+    setBusyKey('');
+    if (res.ok) {
+      setEditingCertId(null);
+      setCertForm(EMPTY_CERT);
+      notify(editingCertId ? 'Certification updated.' : 'Certification saved to database.');
+    } else {
+      notify(res.error || 'Failed to save certification.', 'error');
+    }
+  };
+
+  const handleDeleteCert = async (id) => {
+    setBusyKey(`del-c-${id}`);
+    const res = await deleteCertificationDb(id);
+    setBusyKey('');
+    if (res.ok) {
+      if (editingCertId === id) {
+        setEditingCertId(null);
+        setCertForm(EMPTY_CERT);
+      }
+      notify('Certification deleted.');
+    } else {
+      notify(res.error || 'Delete failed.', 'error');
+    }
+  };
+
+  // ─── Chatbot Config & Custom FAQs ─────────────────────────────────────────
+  const handleSaveChatbotConfig = async (e) => {
+    e.preventDefault();
+    const quickPrompts = chatbotDraft.quickPromptsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    setBusyKey('chatbot');
+    const res = await saveProfileToDb({
+      chatbot: {
+        ...portfolio.chatbot,
+        botName: chatbotDraft.botName.trim(),
+        tagline: chatbotDraft.tagline.trim(),
+        welcomeMessage: chatbotDraft.welcomeMessage.trim(),
+        systemPrompt: chatbotDraft.systemPrompt.trim(),
+        quickPrompts,
+      },
+    });
+    setBusyKey('');
+    if (res.ok) {
+      notify('Chatbot configuration saved to database.');
+    } else {
+      notify(res.error || 'Failed to save chatbot configuration.', 'error');
+    }
+  };
+
+  const handleReindexRag = async () => {
+    setBusyKey('reindex');
+    setReindexMsg(null);
+    const res = await apiReindexRag(apiBaseUrl);
+    setBusyKey('');
+    if (res.ok) {
+      setReindexMsg({ type: 'success', text: 'AI knowledge embeddings refreshed.' });
+      notify('AI knowledge embeddings refreshed.');
+    } else {
+      setReindexMsg({ type: 'error', text: res.error || 'Could not reindex embeddings.' });
+      notify(res.error || 'Reindex failed.', 'error');
+    }
+  };
+
+  const handleAddFaq = async (e) => {
+    e.preventDefault();
+    if (!newFaq.keywords.trim() || !newFaq.answer.trim()) {
+      notify('Enter trigger keywords and answer.', 'error');
+      return;
+    }
+    const nextFaqs = [
+      {
+        id: `faq-${Date.now()}`,
+        keywords: newFaq.keywords.trim(),
+        question: newFaq.question.trim(),
+        answer: newFaq.answer.trim(),
+      },
+      ...(portfolio.chatbot.customFaqs || []),
+    ];
+    setBusyKey('faq');
+    const res = await saveProfileToDb({
+      chatbot: { ...portfolio.chatbot, customFaqs: nextFaqs },
+    });
+    setBusyKey('');
+    if (res.ok) {
+      setNewFaq({ keywords: '', question: '', answer: '' });
+      notify('Custom Q&A rule saved to database.');
+    } else {
+      notify(res.error || 'Failed to save Q&A rule.', 'error');
+    }
+  };
+
+  const handleDeleteFaq = async (faqId) => {
+    const nextFaqs = (portfolio.chatbot.customFaqs || []).filter((f) => f.id !== faqId);
+    setBusyKey(`del-faq-${faqId}`);
+    const res = await saveProfileToDb({
+      chatbot: { ...portfolio.chatbot, customFaqs: nextFaqs },
+    });
+    setBusyKey('');
+    if (res.ok) notify('Q&A rule deleted from database.');
+    else notify(res.error || 'Failed to delete Q&A rule.', 'error');
+  };
+
+  // ─── Unanswered Handlers ──────────────────────────────────────────────────
+  const handleResolveUnanswered = async (item, teachAi = false) => {
+    const answerText = teachAi ? answerDraft.answer.trim() : '';
+    if (teachAi && !answerText) {
+      notify('Enter an answer before training AI.', 'error');
+      return;
+    }
+    setBusyKey(`uq-${item.id}`);
+    const res = await resolveUnansweredDb(item.id, {
+      answer: answerText,
+      category: 'faq',
+      title: (item.question || '').slice(0, 60),
+    });
+    if (!res.ok) {
+      setBusyKey('');
+      notify(res.error || 'Could not resolve question.', 'error');
+      return;
+    }
+    if (teachAi) {
+      const kw =
+        answerDraft.keywords.trim() ||
+        (item.question || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, '')
+          .split(/\s+/)
+          .filter((w) => w.length >= 4)
+          .slice(0, 4)
+          .join(', ');
+      const nextFaqs = [
+        { id: `faq-${Date.now()}`, keywords: kw, question: item.question, answer: answerText },
+        ...(portfolio.chatbot.customFaqs || []),
+      ];
+      await saveProfileToDb({
+        chatbot: { ...portfolio.chatbot, customFaqs: nextFaqs },
+      });
+    }
+    setBusyKey('');
+    setAnsweringId(null);
+    setAnswerDraft({ keywords: '', answer: '' });
+    notify(teachAi ? 'Answered & added to AI knowledge base!' : 'Marked as resolved.');
+  };
+
+  const handleDeleteUnanswered = async (id) => {
+    setBusyKey(`del-uq-${id}`);
+    const res = await deleteUnansweredDb(id);
+    setBusyKey('');
+    if (res.ok) notify('Question deleted.');
+    else notify(res.error || 'Failed to delete question.', 'error');
+  };
+
+  // ─── Inbox Handlers ───────────────────────────────────────────────────────
+  const handleToggleMessageRead = async (m) => {
+    setBusyKey(`msg-r-${m.id}`);
+    const res = await markMessageReadDb(m.id, !m.read);
+    setBusyKey('');
+    if (!res.ok) notify(res.error || 'Could not update message.', 'error');
+  };
+
+  const handleDeleteMessage = async (id) => {
+    setBusyKey(`msg-d-${id}`);
+    const res = await deleteMessageDb(id);
+    setBusyKey('');
+    if (res.ok) {
+      notify('Message deleted from database.');
+      const nextPage =
+        messagesPage.content.length <= 1 && messagesPage.page > 0
+          ? messagesPage.page - 1
+          : messagesPage.page;
+      loadMessagesPage(nextPage, 10);
+    } else {
+      notify(res.error || 'Could not delete message.', 'error');
+    }
+  };
+
+  // ─── Settings Handlers ────────────────────────────────────────────────────
+  const handleAccentPreset = async (preset) => {
+    setBusyKey(`accent-${preset.id}`);
+    const res = await saveProfileToDb({
+      brand: { ...portfolio.brand, accentId: preset.id },
+    });
+    setBusyKey('');
+    if (res.ok) notify(`Theme switched to ${preset.name} & saved to database.`);
+    else notify(res.error || 'Failed to save theme.', 'error');
+  };
+
+  const handleSaveSocials = async (e) => {
+    e.preventDefault();
+    setBusyKey('socials');
+    const res = await saveProfileToDb({
+      socials: { ...portfolio.socials, ...socialsDraft },
+      about: {
+        ...portfolio.about,
+        email: socialsDraft.email || portfolio.about.email,
+        phone: socialsDraft.phone || portfolio.about.phone,
+      },
+    });
+    setBusyKey('');
+    if (res.ok) notify('Contact links saved to database.');
+    else notify(res.error || 'Failed to save contact links.', 'error');
+  };
+
+  const filteredProjects = (portfolio.projects || []).filter((p) => {
+    const q = projectSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (p.title || '').toLowerCase().includes(q) ||
+      (p.category || '').toLowerCase().includes(q) ||
+      (p.summary || '').toLowerCase().includes(q)
+    );
+  });
+
+  const groupedSkills = SKILL_CATEGORIES.map((cat) => ({
+    category: cat,
+    items: (portfolio.skills || []).filter((s) => s.category === cat),
+  })).filter((g) => g.items.length > 0);
+  const uncategorizedSkills = (portfolio.skills || []).filter(
+    (s) => !SKILL_CATEGORIES.includes(s.category)
+  );
+  if (uncategorizedSkills.length > 0) {
+    groupedSkills.push({ category: 'Other', items: uncategorizedSkills });
+  }
 
   return (
     <AnimatePresence>
@@ -460,59 +1020,84 @@ export default function AdminPortal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[1160px] h-[90vh] max-h-[820px] rounded-2xl border border-white/12 bg-[#08080a] overflow-hidden flex flex-col shadow-[0_30px_90px_rgba(0,0,0,0.9)]"
+            className="w-full max-w-[1200px] h-[92vh] max-h-[850px] rounded-2xl border border-white/12 bg-[#08080a] overflow-hidden flex flex-col shadow-[0_30px_90px_rgba(0,0,0,0.9)]"
           >
             {/* Top Bar */}
-            <div className="px-5 py-3.5 border-b border-white/10 bg-[#0b0b0d] flex items-center justify-between gap-4 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[rgba(var(--accent-rgb),0.16)] border border-[rgba(var(--accent-rgb),0.4)] flex items-center justify-center text-[var(--accent-bright)]">
+            <div className="px-5 py-3.5 border-b border-white/10 bg-[#0b0b0d] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[rgba(var(--accent-rgb),0.16)] border border-[rgba(var(--accent-rgb),0.4)] flex items-center justify-center text-[var(--accent-bright)] shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
-                <div>
-                  <h2 className="font-display text-xl uppercase tracking-wide text-white leading-none">
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl uppercase tracking-wide text-white leading-none truncate">
                     Admin Access Console
                   </h2>
-                  <p className="font-mono-tech text-[10px] text-white/45 mt-0.5">
-                    Live portfolio CMS · AI Chatbot knowledge &amp; inbox control
+                  <p className="font-mono-tech text-[10px] text-white/45 mt-0.5 truncate">
+                    Live database CMS · All edits persist across every device &amp; account
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {toast && (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] text-emerald-300">
-                    <Check className="w-3.5 h-3.5" />
-                    {toast}
+                  <span
+                    className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-[11px] ${
+                      toast.type === 'error'
+                        ? 'bg-red-500/15 border-red-500/40 text-red-300'
+                        : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                    }`}
+                  >
+                    {toast.type === 'error' ? (
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span className="max-w-[260px] truncate">{toast.text}</span>
                   </span>
                 )}
+
                 {isAdminAuthenticated && (
                   <button
                     onClick={async () => {
-                      const ok = await forceSyncPortfolio();
-                      showToast(ok ? 'Synced live to database & AI!' : 'Saved locally (backend offline).');
+                      const res = await refreshPortfolioFromDb();
+                      if (res.ok && res.data) {
+                        setProfileDraft(buildProfileDraft(res.data));
+                        setChatbotDraft(buildChatbotDraft(res.data.chatbot));
+                        setSocialsDraft({ ...(res.data.socials || {}) });
+                        notify('Refreshed latest data from database.');
+                      } else {
+                        notify(res.error || 'Could not reach database.', 'error');
+                      }
                     }}
-                    title="Save and sync all changes to live backend & AI"
+                    title={syncError || 'Refresh latest rows from database'}
                     className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
                       syncStatus === 'synced'
                         ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                        : syncStatus === 'saving'
+                        : syncStatus === 'saving' || syncStatus === 'connecting'
                         ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                        : 'border-white/15 bg-white/[0.04] text-white/75 hover:border-[var(--accent)]'
+                        : 'border-red-500/40 bg-red-500/10 text-red-300'
                     }`}
                   >
-                    <RefreshCw className={`w-3 h-3 ${syncStatus === 'saving' ? 'animate-spin' : ''}`} />
+                    <RefreshCw
+                      className={`w-3 h-3 ${
+                        syncStatus === 'saving' || syncStatus === 'connecting' ? 'animate-spin' : ''
+                      }`}
+                    />
                     {syncStatus === 'synced'
-                      ? 'Synced Live'
+                      ? 'Saved in Database'
                       : syncStatus === 'saving'
-                      ? 'Syncing...'
-                      : 'Sync Live'}
+                      ? 'Saving...'
+                      : syncStatus === 'connecting'
+                      ? 'Connecting...'
+                      : 'DB Error · Retry'}
                   </button>
                 )}
+
                 {isAdminAuthenticated && (
                   <button
                     onClick={() => {
                       logoutAdmin();
-                      showToast('Signed out.');
+                      notify('Signed out.');
                     }}
                     className="px-3 py-1.5 rounded-lg border border-white/12 hover:border-red-500/50 hover:text-red-300 text-xs text-white/70 inline-flex items-center gap-1.5 cursor-pointer"
                   >
@@ -522,6 +1107,7 @@ export default function AdminPortal() {
                 )}
                 <button
                   onClick={() => setIsAdminOpen(false)}
+                  aria-label="Close admin panel"
                   className="w-9 h-9 rounded-lg border border-white/12 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -529,7 +1115,25 @@ export default function AdminPortal() {
               </div>
             </div>
 
-            {/* Login Gate vs Authenticated Dashboard */}
+            {/* Mobile toast bar */}
+            {toast && (
+              <div
+                className={`md:hidden px-4 py-2 text-[11px] flex items-center gap-2 border-b ${
+                  toast.type === 'error'
+                    ? 'bg-red-500/15 border-red-500/35 text-red-200'
+                    : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200'
+                }`}
+              >
+                {toast.type === 'error' ? (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{toast.text}</span>
+              </div>
+            )}
+
+            {/* Login Gate vs Authenticated Console */}
             {!isAdminAuthenticated ? (
               <div className="flex-1 flex items-center justify-center p-6 bg-obsidian-grid">
                 <form
@@ -544,7 +1148,7 @@ export default function AdminPortal() {
                       Authorized Access
                     </h3>
                     <p className="mt-1.5 font-mono-tech text-[11px] text-white/55">
-                      Sign in to edit portfolio content, manage AI chatbot FAQs, and read inbox messages.
+                      Sign in with your administrator account to manage live database content, AI knowledge, and inbox messages.
                     </p>
                   </div>
 
@@ -584,11 +1188,7 @@ export default function AdminPortal() {
                         aria-label={showLoginPass ? 'Hide password' : 'Show password'}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-white/50 hover:text-white cursor-pointer"
                       >
-                        {showLoginPass ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
+                        {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
@@ -601,15 +1201,17 @@ export default function AdminPortal() {
 
                   <button
                     type="submit"
-                    className="btn-accent-glow w-full py-3 rounded-xl text-xs font-bold uppercase tracking-[0.16em] text-white cursor-pointer"
+                    disabled={isLoggingIn}
+                    className="btn-accent-glow w-full py-3 rounded-xl text-xs font-bold uppercase tracking-[0.16em] text-white cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
                   >
-                    Unlock Admin Dashboard
+                    {isLoggingIn && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {isLoggingIn ? 'Signing in...' : 'Unlock Admin Dashboard'}
                   </button>
                 </form>
               </div>
             ) : (
               <div className="flex-1 flex flex-col md:flex-row min-h-0">
-                {/* Sidebar Tabs */}
+                {/* Sidebar */}
                 <aside className="md:w-56 border-b md:border-b-0 md:border-r border-white/10 bg-[#0a0a0c] p-3 flex md:flex-col gap-1.5 overflow-x-auto shrink-0">
                   {TABS.map((tab) => {
                     const active = activeTab === tab.id;
@@ -632,9 +1234,9 @@ export default function AdminPortal() {
                             {unreadCount}
                           </span>
                         )}
-                        {tab.id === 'unanswered' && totalPendingUnanswered > 0 && (
+                        {tab.id === 'unanswered' && pendingUnansweredCount > 0 && (
                           <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[10px] font-bold text-black">
-                            {totalPendingUnanswered}
+                            {pendingUnansweredCount}
                           </span>
                         )}
                       </button>
@@ -644,6 +1246,22 @@ export default function AdminPortal() {
 
                 {/* Tab Body */}
                 <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
+                  {/* Global Sync Error Callout */}
+                  {syncStatus === 'error' && syncError && (
+                    <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/35 text-xs text-red-200 flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+                        {syncError}
+                      </span>
+                      <button
+                        onClick={refreshAllAdminData}
+                        className="px-3 py-1 rounded-lg border border-red-400/40 text-[11px] hover:bg-red-500/15 cursor-pointer shrink-0"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+
                   {/* ── OVERVIEW ── */}
                   {activeTab === 'overview' && (
                     <div className="space-y-6">
@@ -652,7 +1270,7 @@ export default function AdminPortal() {
                           { label: 'Projects', value: portfolio.projects.length, icon: FolderKanban },
                           { label: 'Skills', value: portfolio.skills.length, icon: Sparkles },
                           { label: 'Unread Mail', value: unreadCount, icon: Mail },
-                          { label: 'Unanswered AI', value: totalPendingUnanswered, icon: HelpCircle },
+                          { label: 'Unanswered AI', value: pendingUnansweredCount, icon: HelpCircle },
                         ].map((card) => (
                           <div key={card.label} className="glass-panel rounded-2xl p-4">
                             <div className="flex items-center justify-between text-white/45 mb-2">
@@ -683,35 +1301,62 @@ export default function AdminPortal() {
                           </div>
                           <div>
                             <p className="text-sm font-semibold text-white">
-                              Spring Boot AI Chatbot Backend:{' '}
+                              Backend API &amp; PostgreSQL:{' '}
                               <span
                                 className={
                                   backendHealth.online ? 'text-emerald-300' : 'text-amber-300'
                                 }
                               >
-                                {backendHealth.online ? 'Connected' : 'Offline (Fallback Active)'}
+                                {backendHealth.online ? 'Connected' : 'Unreachable'}
                               </span>
                             </p>
-                            <p className="font-mono-tech text-[11px] text-white/55 mt-0.5">
-                              Endpoint: {portfolio.chatbot.apiBaseUrl}/api/chat · Provider:{' '}
-                              {backendHealth.provider}
+                            <p className="font-mono-tech text-[11px] text-white/55 mt-0.5 break-all">
+                              {apiBaseUrl} · Database:{' '}
+                              {backendHealth.supabaseConnected ? 'Connected' : 'Checking'}
                             </p>
                           </div>
                         </div>
                         <button
-                          onClick={refreshBackend}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 bg-black/40 hover:border-[var(--accent)] text-xs text-white/85 cursor-pointer shrink-0"
+                          onClick={refreshAllAdminData}
+                          disabled={busyKey === 'refresh-all'}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 bg-black/40 hover:border-[var(--accent)] text-xs text-white/85 cursor-pointer shrink-0 disabled:opacity-60"
                         >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          Ping API
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${
+                              busyKey === 'refresh-all' ? 'animate-spin' : ''
+                            }`}
+                          />
+                          Refresh DB
                         </button>
                       </div>
+
+                      {backendHealth.databaseTables && (
+                        <div className="glass-panel rounded-2xl p-5 space-y-3">
+                          <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                            <Database className="w-4 h-4 text-[var(--accent-bright)]" />
+                            Database Row Counts
+                          </h3>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {Object.entries(backendHealth.databaseTables).map(([k, v]) => (
+                              <div
+                                key={k}
+                                className="rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 flex items-center justify-between"
+                              >
+                                <span className="font-mono-tech text-[10px] text-white/50 capitalize">
+                                  {k.replace(/([A-Z])/g, ' $1')}
+                                </span>
+                                <span className="font-display text-lg text-white">{String(v)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="glass-panel rounded-2xl p-5 space-y-3">
                           <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                             <Activity className="w-4 h-4 text-[var(--accent-bright)]" />
-                            Quick Backup Actions
+                            Database Backup &amp; Restore
                           </h3>
                           <div className="flex flex-wrap gap-2.5">
                             <button
@@ -723,45 +1368,42 @@ export default function AdminPortal() {
                             </button>
                             <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 bg-white/[0.04] hover:border-[var(--accent)] text-xs text-white/85 cursor-pointer">
                               <Upload className="w-3.5 h-3.5" />
-                              Import JSON
+                              {busyKey === 'import' ? 'Importing...' : 'Import JSON'}
                               <input
                                 type="file"
                                 accept="application/json"
                                 className="hidden"
                                 onChange={handleImportJson}
+                                disabled={busyKey === 'import'}
                               />
                             </label>
                             <button
-                              onClick={() => {
-                                if (window.confirm('Reset all portfolio data to defaults?')) {
-                                  resetPortfolio();
-                                  showToast('Portfolio reset to defaults.');
-                                }
-                              }}
-                              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-300 cursor-pointer"
+                              onClick={handleResetDb}
+                              disabled={busyKey === 'reset'}
+                              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-300 cursor-pointer disabled:opacity-60"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
-                              Reset
+                              {busyKey === 'reset' ? 'Resetting...' : 'Reset DB Seed'}
                             </button>
                           </div>
                         </div>
 
                         <div className="glass-panel rounded-2xl p-5">
                           <h3 className="text-sm font-semibold text-white mb-2">
-                            Latest Inbox Preview
+                            Latest Inbox Message
                           </h3>
-                          {messages[0] ? (
+                          {messagesPage.content[0] ? (
                             <div className="text-xs text-white/65 space-y-1">
                               <p className="text-white font-medium">
-                                {messages[0].name}{' '}
+                                {messagesPage.content[0].name}{' '}
                                 <span className="text-white/40 font-normal">
-                                  ({messages[0].email})
+                                  ({messagesPage.content[0].email})
                                 </span>
                               </p>
-                              <p className="line-clamp-2">{messages[0].body}</p>
+                              <p className="line-clamp-2">{messagesPage.content[0].body}</p>
                             </div>
                           ) : (
-                            <p className="text-xs text-white/40">No messages yet.</p>
+                            <p className="text-xs text-white/40">No messages in database yet.</p>
                           )}
                         </div>
                       </div>
@@ -770,33 +1412,36 @@ export default function AdminPortal() {
 
                   {/* ── HERO & PROFILE ── */}
                   {activeTab === 'profile' && (
-                    <div className="space-y-6 max-w-3xl">
+                    <form onSubmit={handleSaveProfile} className="space-y-6 max-w-3xl">
                       <div className="glass-panel rounded-2xl p-5 space-y-4">
                         <h3 className="font-display text-xl uppercase text-white">
                           Brand &amp; Portrait
                         </h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                           <div>
-                            <label className={labelCls}>Monogram (2 chars)</label>
+                            <label className={labelCls}>Monogram</label>
                             <input
                               className={inputCls}
-                              value={portfolio.brand.initials}
                               maxLength={2}
+                              value={profileDraft.brand.initials}
                               onChange={(e) =>
-                                updateSection('brand', (p) => ({
-                                  ...p,
-                                  initials: e.target.value.toUpperCase(),
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  brand: { ...d.brand, initials: e.target.value.toUpperCase() },
                                 }))
                               }
                             />
                           </div>
                           <div>
-                            <label className={labelCls}>Full Display Name</label>
+                            <label className={labelCls}>Display Name</label>
                             <input
                               className={inputCls}
-                              value={portfolio.brand.name}
+                              value={profileDraft.brand.name}
                               onChange={(e) =>
-                                updateSection('brand', (p) => ({ ...p, name: e.target.value }))
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  brand: { ...d.brand, name: e.target.value },
+                                }))
                               }
                             />
                           </div>
@@ -804,9 +1449,25 @@ export default function AdminPortal() {
                             <label className={labelCls}>Short Name</label>
                             <input
                               className={inputCls}
-                              value={portfolio.brand.shortName}
+                              value={profileDraft.brand.shortName}
                               onChange={(e) =>
-                                updateSection('brand', (p) => ({ ...p, shortName: e.target.value }))
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  brand: { ...d.brand, shortName: e.target.value },
+                                }))
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Full Legal Name</label>
+                            <input
+                              className={inputCls}
+                              value={profileDraft.brand.fullName}
+                              onChange={(e) =>
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  brand: { ...d.brand, fullName: e.target.value },
+                                }))
                               }
                             />
                           </div>
@@ -814,7 +1475,7 @@ export default function AdminPortal() {
 
                         <div className="flex flex-wrap items-center gap-4 pt-2">
                           <img
-                            src={portfolio.hero.portraitUrl}
+                            src={profileDraft.hero.portraitUrl}
                             alt="Hero preview"
                             className="w-16 h-20 object-cover rounded-xl border border-white/15 bg-black"
                           />
@@ -823,11 +1484,11 @@ export default function AdminPortal() {
                             <div className="flex gap-2">
                               <input
                                 className={inputCls}
-                                value={portfolio.hero.portraitUrl}
+                                value={profileDraft.hero.portraitUrl}
                                 onChange={(e) =>
-                                  updateSection('hero', (p) => ({
-                                    ...p,
-                                    portraitUrl: e.target.value,
+                                  setProfileDraft((d) => ({
+                                    ...d,
+                                    hero: { ...d.hero, portraitUrl: e.target.value },
                                   }))
                                 }
                               />
@@ -852,9 +1513,12 @@ export default function AdminPortal() {
                           <label className={labelCls}>Eyebrow Tagline</label>
                           <input
                             className={inputCls}
-                            value={portfolio.hero.eyebrow}
+                            value={profileDraft.hero.eyebrow}
                             onChange={(e) =>
-                              updateSection('hero', (p) => ({ ...p, eyebrow: e.target.value }))
+                              setProfileDraft((d) => ({
+                                ...d,
+                                hero: { ...d.hero, eyebrow: e.target.value },
+                              }))
                             }
                           />
                         </div>
@@ -863,11 +1527,11 @@ export default function AdminPortal() {
                             <label className={labelCls}>Headline Line 1</label>
                             <input
                               className={inputCls}
-                              value={portfolio.hero.headlineLine1}
+                              value={profileDraft.hero.headlineLine1}
                               onChange={(e) =>
-                                updateSection('hero', (p) => ({
-                                  ...p,
-                                  headlineLine1: e.target.value,
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  hero: { ...d.hero, headlineLine1: e.target.value },
                                 }))
                               }
                             />
@@ -876,11 +1540,11 @@ export default function AdminPortal() {
                             <label className={labelCls}>Headline Line 2</label>
                             <input
                               className={inputCls}
-                              value={portfolio.hero.headlineLine2}
+                              value={profileDraft.hero.headlineLine2}
                               onChange={(e) =>
-                                updateSection('hero', (p) => ({
-                                  ...p,
-                                  headlineLine2: e.target.value,
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  hero: { ...d.hero, headlineLine2: e.target.value },
                                 }))
                               }
                             />
@@ -889,11 +1553,11 @@ export default function AdminPortal() {
                             <label className={labelCls}>Accent Line 3</label>
                             <input
                               className={inputCls}
-                              value={portfolio.hero.headlineLine3}
+                              value={profileDraft.hero.headlineLine3}
                               onChange={(e) =>
-                                updateSection('hero', (p) => ({
-                                  ...p,
-                                  headlineLine3: e.target.value,
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  hero: { ...d.hero, headlineLine3: e.target.value },
                                 }))
                               }
                             />
@@ -904,161 +1568,260 @@ export default function AdminPortal() {
                           <textarea
                             rows={2}
                             className={inputCls}
-                            value={portfolio.hero.subtitle}
+                            value={profileDraft.hero.subtitle}
                             onChange={(e) =>
-                              updateSection('hero', (p) => ({ ...p, subtitle: e.target.value }))
+                              setProfileDraft((d) => ({
+                                ...d,
+                                hero: { ...d.hero, subtitle: e.target.value },
+                              }))
                             }
                           />
                         </div>
-                        <div>
-                          <label className={labelCls}>Resume URL</label>
-                          <input
-                            className={inputCls}
-                            value={portfolio.hero.resumeUrl}
-                            onChange={(e) =>
-                              updateSection('hero', (p) => ({ ...p, resumeUrl: e.target.value }))
-                            }
-                            placeholder="https://.../resume.pdf"
-                          />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className={labelCls}>Availability Banner</label>
+                            <input
+                              className={inputCls}
+                              value={profileDraft.hero.availability}
+                              onChange={(e) =>
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  hero: { ...d.hero, availability: e.target.value },
+                                }))
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Resume URL</label>
+                            <input
+                              className={inputCls}
+                              value={profileDraft.hero.resumeUrl}
+                              onChange={(e) =>
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  hero: { ...d.hero, resumeUrl: e.target.value },
+                                }))
+                              }
+                              placeholder="https://.../resume.pdf"
+                            />
+                          </div>
                         </div>
                       </div>
 
                       <div className="glass-panel rounded-2xl p-5 space-y-4">
-                        <h3 className="font-display text-xl uppercase text-white">About Bio</h3>
-                        <textarea
-                          rows={3}
-                          className={inputCls}
-                          value={portfolio.about.bio}
-                          onChange={(e) =>
-                            updateSection('about', (p) => ({ ...p, bio: e.target.value }))
-                          }
-                        />
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                          {portfolio.stats.map((st, idx) => (
-                            <div key={st.id} className="space-y-1.5">
+                        <h3 className="font-display text-xl uppercase text-white">
+                          About, Stats &amp; Tech Strip
+                        </h3>
+                        <div>
+                          <label className={labelCls}>About Heading</label>
+                          <input
+                            className={inputCls}
+                            value={profileDraft.about.heading}
+                            onChange={(e) =>
+                              setProfileDraft((d) => ({
+                                ...d,
+                                about: { ...d.about, heading: e.target.value },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className={labelCls}>About Bio</label>
+                          <textarea
+                            rows={3}
+                            className={inputCls}
+                            value={profileDraft.about.bio}
+                            onChange={(e) =>
+                              setProfileDraft((d) => ({
+                                ...d,
+                                about: { ...d.about, bio: e.target.value },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className={labelCls}>Location &amp; Languages</label>
+                            <input
+                              className={inputCls}
+                              value={profileDraft.about.location}
+                              onChange={(e) =>
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  about: { ...d.about, location: e.target.value },
+                                }))
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Preferred Work Locations</label>
+                            <input
+                              className={inputCls}
+                              value={profileDraft.about.preferredLocations}
+                              onChange={(e) =>
+                                setProfileDraft((d) => ({
+                                  ...d,
+                                  about: { ...d.about, preferredLocations: e.target.value },
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                          {profileDraft.stats.map((st, idx) => (
+                            <div key={st.id || idx} className="space-y-1.5">
                               <input
                                 className={inputCls}
                                 value={st.value}
                                 onChange={(e) =>
-                                  updateSection('stats', (prev) =>
-                                    prev.map((item, i) =>
+                                  setProfileDraft((d) => ({
+                                    ...d,
+                                    stats: d.stats.map((item, i) =>
                                       i === idx ? { ...item, value: e.target.value } : item
-                                    )
-                                  )
+                                    ),
+                                  }))
                                 }
                               />
                               <input
                                 className={`${inputCls} text-[10px]`}
                                 value={st.label}
                                 onChange={(e) =>
-                                  updateSection('stats', (prev) =>
-                                    prev.map((item, i) =>
+                                  setProfileDraft((d) => ({
+                                    ...d,
+                                    stats: d.stats.map((item, i) =>
                                       i === idx ? { ...item, label: e.target.value } : item
-                                    )
-                                  )
+                                    ),
+                                  }))
                                 }
                               />
                             </div>
                           ))}
                         </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className={labelCls}>Hero Tech Strip (comma-separated)</label>
+                            <input
+                              className={inputCls}
+                              value={profileDraft.techStripText}
+                              onChange={(e) =>
+                                setProfileDraft((d) => ({ ...d, techStripText: e.target.value }))
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Target Roles (comma-separated)</label>
+                            <input
+                              className={inputCls}
+                              value={profileDraft.targetRolesText}
+                              onChange={(e) =>
+                                setProfileDraft((d) => ({ ...d, targetRolesText: e.target.value }))
+                              }
+                            />
+                          </div>
+                        </div>
                       </div>
-                    </div>
+
+                      <div className="sticky bottom-0 py-3 bg-[#08080a]/95 backdrop-blur border-t border-white/10 flex items-center justify-between gap-3">
+                        <span className="font-mono-tech text-[10px] text-white/45">
+                          Changes apply live across all visitors after saving.
+                        </span>
+                        <button
+                          type="submit"
+                          disabled={busyKey === 'profile'}
+                          className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                        >
+                          {busyKey === 'profile' ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Save className="w-4 h-4" />
+                          )}
+                          {busyKey === 'profile' ? 'Saving...' : 'Save Profile to Database'}
+                        </button>
+                      </div>
+                    </form>
                   )}
 
                   {/* ── PROJECTS ── */}
                   {activeTab === 'projects' && (
-                    <div className="space-y-6">
+                    <div className="space-y-8">
                       <form
-                        onSubmit={handleAddProject}
+                        onSubmit={handleSaveProject}
                         className="glass-panel-accent rounded-2xl p-5 space-y-4"
                       >
-                        <h3 className="font-display text-xl uppercase text-white flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-xl uppercase text-white flex items-center gap-2">
                             <Plus className="w-5 h-5 text-[var(--accent-bright)]" />
-                            {editingProjectId ? 'Edit Project' : 'Add New Project'}
-                          </span>
+                            {editingProjectId ? 'Edit Featured Project' : 'Add Featured Project'}
+                          </h3>
                           {editingProjectId && (
                             <button
                               type="button"
                               onClick={() => {
                                 setEditingProjectId(null);
-                                setNewProject({
-                                  title: '',
-                                  category: 'Backend',
-                                  status: 'Completed',
-                                  year: String(new Date().getFullYear()),
-                                  summary: '',
-                                  description: '',
-                                  techText: 'Java, Spring Boot, React',
-                                  metrics: '',
-                                  liveUrl: '',
-                                  repoUrl: '',
-                                });
+                                setProjectForm(EMPTY_PROJECT);
                               }}
                               className="font-mono-tech text-[10px] text-white/60 hover:text-white cursor-pointer"
                             >
                               Cancel Edit
                             </button>
                           )}
-                        </h3>
+                        </div>
                         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                           <input
                             className={`${inputCls} sm:col-span-2`}
                             placeholder="Project Title"
-                            value={newProject.title}
+                            value={projectForm.title}
                             onChange={(e) =>
-                              setNewProject({ ...newProject, title: e.target.value })
+                              setProjectForm({ ...projectForm, title: e.target.value })
                             }
                           />
                           <select
                             className={inputCls}
-                            value={newProject.category}
+                            value={projectForm.category}
                             onChange={(e) =>
-                              setNewProject({ ...newProject, category: e.target.value })
+                              setProjectForm({ ...projectForm, category: e.target.value })
                             }
                           >
-                            {[
-                              'Backend',
-                              'Microservices',
-                              'Full Stack',
-                              'AI / Automation',
-                              'Deep Learning',
-                              'AI / ML',
-                              'Cloud / Backend',
-                            ].map((c) => (
-                              <option key={c} value={c}>{c}</option>
+                            {PROJECT_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
                             ))}
                           </select>
                           <input
                             className={inputCls}
                             placeholder="Year"
-                            value={newProject.year}
-                            onChange={(e) => setNewProject({ ...newProject, year: e.target.value })}
+                            value={projectForm.year}
+                            onChange={(e) =>
+                              setProjectForm({ ...projectForm, year: e.target.value })
+                            }
                           />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <input
                             className={inputCls}
                             placeholder="Status (e.g. Completed · Featured)"
-                            value={newProject.status}
+                            value={projectForm.status}
                             onChange={(e) =>
-                              setNewProject({ ...newProject, status: e.target.value })
+                              setProjectForm({ ...projectForm, status: e.target.value })
                             }
                           />
                           <input
                             className={inputCls}
                             placeholder="GitHub Repo URL"
-                            value={newProject.repoUrl}
+                            value={projectForm.repoUrl}
                             onChange={(e) =>
-                              setNewProject({ ...newProject, repoUrl: e.target.value })
+                              setProjectForm({ ...projectForm, repoUrl: e.target.value })
                             }
                           />
                           <input
                             className={inputCls}
                             placeholder="Live Demo URL (optional)"
-                            value={newProject.liveUrl}
+                            value={projectForm.liveUrl}
                             onChange={(e) =>
-                              setNewProject({ ...newProject, liveUrl: e.target.value })
+                              setProjectForm({ ...projectForm, liveUrl: e.target.value })
                             }
                           />
                         </div>
@@ -1066,85 +1829,222 @@ export default function AdminPortal() {
                           rows={2}
                           className={inputCls}
                           placeholder="Short project summary (shown on card)..."
-                          value={newProject.summary}
+                          value={projectForm.summary}
                           onChange={(e) =>
-                            setNewProject({ ...newProject, summary: e.target.value })
+                            setProjectForm({ ...projectForm, summary: e.target.value })
                           }
                         />
                         <textarea
                           rows={2}
                           className={inputCls}
-                          placeholder="Detailed description (shown in modal & AI chatbot, optional)..."
-                          value={newProject.description}
+                          placeholder="Detailed description (shown in modal & AI, optional)..."
+                          value={projectForm.description}
                           onChange={(e) =>
-                            setNewProject({ ...newProject, description: e.target.value })
+                            setProjectForm({ ...projectForm, description: e.target.value })
                           }
                         />
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <input
                             className={inputCls}
                             placeholder="Tech stack (comma-separated)"
-                            value={newProject.techText}
+                            value={projectForm.techText}
                             onChange={(e) =>
-                              setNewProject({ ...newProject, techText: e.target.value })
+                              setProjectForm({ ...projectForm, techText: e.target.value })
                             }
                           />
                           <input
                             className={inputCls}
                             placeholder="Impact metric (optional)"
-                            value={newProject.metrics}
+                            value={projectForm.metrics}
                             onChange={(e) =>
-                              setNewProject({ ...newProject, metrics: e.target.value })
+                              setProjectForm({ ...projectForm, metrics: e.target.value })
                             }
                           />
                         </div>
-                        <button
-                          type="submit"
-                          className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
-                        >
-                          {editingProjectId ? 'Update Project' : 'Publish Project'}
-                        </button>
+                        <div className="flex items-center justify-between flex-wrap gap-3">
+                          <label className="inline-flex items-center gap-2 text-xs text-white/75 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={projectForm.featured}
+                              onChange={(e) =>
+                                setProjectForm({ ...projectForm, featured: e.target.checked })
+                              }
+                              className="accent-[var(--accent)]"
+                            />
+                            Mark as featured
+                          </label>
+                          <button
+                            type="submit"
+                            disabled={busyKey === 'project'}
+                            className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                          >
+                            {busyKey === 'project' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            {editingProjectId ? 'Update Project in DB' : 'Publish Project to DB'}
+                          </button>
+                        </div>
                       </form>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {portfolio.projects.map((p) => (
-                          <div
-                            key={p.id}
-                            className="glass-panel rounded-2xl p-4 flex items-start justify-between gap-3"
-                          >
-                            <div>
-                              <span className="font-mono-tech text-[10px] uppercase text-[var(--accent-bright)]">
-                                {p.category} · {p.year}
-                              </span>
-                              <h4 className="font-display text-xl uppercase text-white mt-0.5">
-                                {p.title}
-                              </h4>
-                              <p className="text-xs text-white/55 mt-1 line-clamp-2">{p.summary}</p>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                onClick={() => handleStartEditProject(p)}
-                                title="Edit project"
-                                className="p-2 rounded-lg border border-white/10 hover:border-[rgba(var(--accent-rgb),0.45)] text-white/50 hover:text-[var(--accent-bright)] cursor-pointer"
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  updateSection('projects', (prev) =>
-                                    prev.filter((item) => item.id !== p.id)
-                                  );
-                                  if (editingProjectId === p.id) setEditingProjectId(null);
-                                  showToast('Project removed & syncing to AI.');
-                                }}
-                                title="Delete project"
-                                className="p-2 rounded-lg border border-white/10 hover:border-red-500/40 text-white/50 hover:text-red-400 cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between flex-wrap gap-3">
+                          <h4 className="font-display text-lg uppercase text-white">
+                            Featured Projects ({filteredProjects.length})
+                          </h4>
+                          <div className="relative w-full sm:w-64">
+                            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              className={`${inputCls} pl-8 py-2`}
+                              placeholder="Filter projects..."
+                              value={projectSearch}
+                              onChange={(e) => setProjectSearch(e.target.value)}
+                            />
                           </div>
-                        ))}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          {filteredProjects.map((p) => (
+                            <div
+                              key={p.id}
+                              className="glass-panel rounded-2xl p-4 flex items-start justify-between gap-3"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-mono-tech text-[10px] uppercase text-[var(--accent-bright)]">
+                                  {p.category} · {p.year}
+                                </span>
+                                <h4 className="font-display text-xl uppercase text-white mt-0.5 truncate">
+                                  {p.title}
+                                </h4>
+                                <p className="text-xs text-white/55 mt-1 line-clamp-2">{p.summary}</p>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  onClick={() => handleStartEditProject(p)}
+                                  title="Edit project"
+                                  className="p-2 rounded-lg border border-white/10 hover:border-[rgba(var(--accent-rgb),0.45)] text-white/50 hover:text-[var(--accent-bright)] cursor-pointer"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteProject(p.id)}
+                                  disabled={busyKey === `del-p-${p.id}`}
+                                  title="Delete project"
+                                  className="p-2 rounded-lg border border-white/10 hover:border-red-500/40 text-white/50 hover:text-red-400 cursor-pointer disabled:opacity-40"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Additional Projects CRUD */}
+                      <div className="border-t border-white/10 pt-6 space-y-4">
+                        <form
+                          onSubmit={handleSaveAdditional}
+                          className="glass-panel rounded-2xl p-5 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-display text-xl uppercase text-white">
+                              {editingAdditionalId
+                                ? 'Edit Additional Project'
+                                : 'Add Additional Project'}
+                            </h3>
+                            {editingAdditionalId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAdditionalId(null);
+                                  setAdditionalForm(EMPTY_ADDITIONAL);
+                                }}
+                                className="font-mono-tech text-[10px] text-white/60 hover:text-white cursor-pointer"
+                              >
+                                Cancel Edit
+                              </button>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <input
+                              className={inputCls}
+                              placeholder="Title"
+                              value={additionalForm.title}
+                              onChange={(e) =>
+                                setAdditionalForm({ ...additionalForm, title: e.target.value })
+                              }
+                            />
+                            <input
+                              className={inputCls}
+                              placeholder="Tech (e.g. Spring Boot · React)"
+                              value={additionalForm.tech}
+                              onChange={(e) =>
+                                setAdditionalForm({ ...additionalForm, tech: e.target.value })
+                              }
+                            />
+                            <input
+                              className={inputCls}
+                              placeholder="GitHub / Repo URL (optional)"
+                              value={additionalForm.repoUrl}
+                              onChange={(e) =>
+                                setAdditionalForm({ ...additionalForm, repoUrl: e.target.value })
+                              }
+                            />
+                          </div>
+                          <input
+                            className={inputCls}
+                            placeholder="One-line description"
+                            value={additionalForm.description}
+                            onChange={(e) =>
+                              setAdditionalForm({ ...additionalForm, description: e.target.value })
+                            }
+                          />
+                          <button
+                            type="submit"
+                            disabled={busyKey === 'additional'}
+                            className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60"
+                          >
+                            {editingAdditionalId ? 'Update Item' : 'Add Item'}
+                          </button>
+                        </form>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {(portfolio.additionalProjects || []).map((ap) => (
+                            <div
+                              key={ap.id}
+                              className="glass-panel rounded-xl p-3.5 flex items-start justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{ap.title}</p>
+                                <p className="font-mono-tech text-[10px] text-[var(--accent-bright)] truncate">
+                                  {ap.tech}
+                                </p>
+                                <p className="text-[11px] text-white/55 mt-1 line-clamp-2">
+                                  {ap.description}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => {
+                                    setEditingAdditionalId(ap.id);
+                                    setAdditionalForm({
+                                      title: ap.title || '',
+                                      description: ap.description || '',
+                                      tech: ap.tech || '',
+                                      repoUrl: ap.repoUrl || '',
+                                    });
+                                  }}
+                                  className="p-1.5 text-white/45 hover:text-[var(--accent-bright)] cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteAdditional(ap.id)}
+                                  className="p-1.5 text-white/45 hover:text-red-400 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1152,135 +2052,436 @@ export default function AdminPortal() {
                   {/* ── SKILLS & EXPERIENCE ── */}
                   {activeTab === 'skills' && (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      {/* Skills Column */}
                       <div className="space-y-4">
-                        <form onSubmit={handleAddSkill} className="glass-panel rounded-2xl p-5 space-y-3">
-                          <h3 className="font-display text-xl uppercase text-white">Add Skill</h3>
+                        <form
+                          onSubmit={handleSaveSkill}
+                          className="glass-panel-accent rounded-2xl p-5 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-display text-xl uppercase text-white">
+                              {editingSkillId ? 'Edit Skill' : 'Add Skill'}
+                            </h3>
+                            {editingSkillId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSkillId(null);
+                                  setSkillForm(EMPTY_SKILL);
+                                }}
+                                className="font-mono-tech text-[10px] text-white/60 hover:text-white cursor-pointer"
+                              >
+                                Cancel Edit
+                              </button>
+                            )}
+                          </div>
                           <input
                             className={inputCls}
                             placeholder="Skill Name (e.g. Kubernetes)"
-                            value={newSkill.name}
-                            onChange={(e) => setNewSkill({ ...newSkill, name: e.target.value })}
+                            value={skillForm.name}
+                            onChange={(e) => setSkillForm({ ...skillForm, name: e.target.value })}
                           />
                           <div className="grid grid-cols-2 gap-3">
                             <select
                               className={inputCls}
-                              value={newSkill.category}
+                              value={skillForm.category}
                               onChange={(e) =>
-                                setNewSkill({ ...newSkill, category: e.target.value })
+                                setSkillForm({ ...skillForm, category: e.target.value })
                               }
                             >
-                              <option value="Languages & Core">Languages &amp; Core</option>
-                              <option value="Backend & Microservices">Backend &amp; Microservices</option>
-                              <option value="Frontend & Databases">Frontend &amp; Databases</option>
-                              <option value="AI, ML & Research">AI, ML &amp; Research</option>
-                              <option value="Tools & Cloud">Tools &amp; Cloud</option>
+                              {SKILL_CATEGORIES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
                             </select>
-                            <input
-                              type="number"
-                              min={10}
-                              max={100}
-                              className={inputCls}
-                              value={newSkill.level}
-                              onChange={(e) => setNewSkill({ ...newSkill, level: e.target.value })}
-                            />
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="range"
+                                min={10}
+                                max={100}
+                                className="flex-1 accent-[var(--accent)]"
+                                value={skillForm.level}
+                                onChange={(e) =>
+                                  setSkillForm({ ...skillForm, level: Number(e.target.value) })
+                                }
+                              />
+                              <input
+                                type="number"
+                                min={10}
+                                max={100}
+                                className={`${inputCls} w-16 text-center px-2`}
+                                value={skillForm.level}
+                                onChange={(e) =>
+                                  setSkillForm({ ...skillForm, level: e.target.value })
+                                }
+                              />
+                            </div>
                           </div>
                           <button
                             type="submit"
-                            className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer"
+                            disabled={busyKey === 'skill'}
+                            className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
                           >
-                            Add Skill
+                            {busyKey === 'skill' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            {editingSkillId ? 'Update Skill in DB' : 'Add Skill to DB'}
                           </button>
                         </form>
 
-                        <div className="space-y-2">
-                          {portfolio.skills.map((s) => (
-                            <div
-                              key={s.id}
-                              className="glass-panel rounded-xl px-4 py-2.5 flex items-center justify-between"
-                            >
-                              <div className="text-xs">
-                                <span className="text-white font-medium">{s.name}</span>
-                                <span className="ml-2 font-mono-tech text-[10px] text-white/45">
-                                  {s.category} · {s.level}%
-                                </span>
-                              </div>
-                              <button
-                                onClick={() =>
-                                  updateSection('skills', (prev) =>
-                                    prev.filter((item) => item.id !== s.id)
-                                  )
-                                }
-                                className="text-white/40 hover:text-red-400 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                        <div className="space-y-4">
+                          {groupedSkills.map((group) => (
+                            <div key={group.category} className="space-y-1.5">
+                              <p className="font-mono-tech text-[10px] uppercase tracking-wider text-white/40 px-1">
+                                {group.category} ({group.items.length})
+                              </p>
+                              {group.items.map((s) => (
+                                <div
+                                  key={s.id}
+                                  className="glass-panel rounded-xl px-4 py-2.5 flex items-center justify-between gap-2"
+                                >
+                                  <div className="text-xs min-w-0">
+                                    <span className="text-white font-medium">{s.name}</span>
+                                    <span className="ml-2 font-mono-tech text-[10px] text-[var(--accent-bright)]">
+                                      {s.level}%
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      onClick={() => {
+                                        setEditingSkillId(s.id);
+                                        setSkillForm({
+                                          name: s.name || '',
+                                          category: s.category || 'Backend & Microservices',
+                                          level: s.level ?? 80,
+                                        });
+                                      }}
+                                      title="Edit skill"
+                                      className="p-1.5 text-white/45 hover:text-[var(--accent-bright)] cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteSkill(s.id)}
+                                      disabled={busyKey === `del-sk-${s.id}`}
+                                      title="Delete skill"
+                                      className="p-1.5 text-white/45 hover:text-red-400 cursor-pointer disabled:opacity-40"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
                             </div>
                           ))}
                         </div>
                       </div>
 
+                      {/* Experience Column */}
                       <div className="space-y-4">
-                        <form onSubmit={handleAddExp} className="glass-panel rounded-2xl p-5 space-y-3">
-                          <h3 className="font-display text-xl uppercase text-white">
-                            Add Experience
-                          </h3>
+                        <form
+                          onSubmit={handleSaveExp}
+                          className="glass-panel-accent rounded-2xl p-5 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-display text-xl uppercase text-white">
+                              {editingExpId ? 'Edit Experience / Education' : 'Add Experience / Education'}
+                            </h3>
+                            {editingExpId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingExpId(null);
+                                  setExpForm(EMPTY_EXP);
+                                }}
+                                className="font-mono-tech text-[10px] text-white/60 hover:text-white cursor-pointer"
+                              >
+                                Cancel Edit
+                              </button>
+                            )}
+                          </div>
                           <input
                             className={inputCls}
-                            placeholder="Role Title"
-                            value={newExp.role}
-                            onChange={(e) => setNewExp({ ...newExp, role: e.target.value })}
+                            placeholder="Role / Degree Title"
+                            value={expForm.role}
+                            onChange={(e) => setExpForm({ ...expForm, role: e.target.value })}
                           />
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <input
                               className={inputCls}
                               placeholder="Company / School"
-                              value={newExp.company}
-                              onChange={(e) => setNewExp({ ...newExp, company: e.target.value })}
+                              value={expForm.company}
+                              onChange={(e) => setExpForm({ ...expForm, company: e.target.value })}
                             />
                             <input
                               className={inputCls}
                               placeholder="Period"
-                              value={newExp.period}
-                              onChange={(e) => setNewExp({ ...newExp, period: e.target.value })}
+                              value={expForm.period}
+                              onChange={(e) => setExpForm({ ...expForm, period: e.target.value })}
+                            />
+                            <input
+                              className={inputCls}
+                              placeholder="Location"
+                              value={expForm.location}
+                              onChange={(e) => setExpForm({ ...expForm, location: e.target.value })}
                             />
                           </div>
                           <textarea
                             rows={2}
                             className={inputCls}
                             placeholder="Summary..."
-                            value={newExp.summary}
-                            onChange={(e) => setNewExp({ ...newExp, summary: e.target.value })}
+                            value={expForm.summary}
+                            onChange={(e) => setExpForm({ ...expForm, summary: e.target.value })}
+                          />
+                          <textarea
+                            rows={2}
+                            className={inputCls}
+                            placeholder="Bullet highlights (one per line, optional)"
+                            value={expForm.bulletsText}
+                            onChange={(e) =>
+                              setExpForm({ ...expForm, bulletsText: e.target.value })
+                            }
                           />
                           <button
                             type="submit"
-                            className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer"
+                            disabled={busyKey === 'exp'}
+                            className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
                           >
-                            Add Entry
+                            {busyKey === 'exp' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            {editingExpId ? 'Update Entry in DB' : 'Add Entry to DB'}
                           </button>
                         </form>
 
                         <div className="space-y-2.5">
-                          {portfolio.experience.map((ex) => (
+                          {(portfolio.experience || []).map((ex) => (
                             <div
                               key={ex.id}
                               className="glass-panel rounded-xl px-4 py-3 flex items-start justify-between gap-2"
                             >
-                              <div>
+                              <div className="min-w-0">
                                 <p className="text-xs font-semibold text-white">{ex.role}</p>
                                 <p className="text-[11px] text-[var(--accent-bright)]">
                                   {ex.company} · {ex.period}
                                 </p>
+                                {ex.summary && (
+                                  <p className="text-[11px] text-white/55 mt-1 line-clamp-2">
+                                    {ex.summary}
+                                  </p>
+                                )}
                               </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => handleStartEditExp(ex)}
+                                  className="p-1.5 text-white/45 hover:text-[var(--accent-bright)] cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteExp(ex.id)}
+                                  disabled={busyKey === `del-ex-${ex.id}`}
+                                  className="p-1.5 text-white/45 hover:text-red-400 cursor-pointer disabled:opacity-40"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ── AWARDS & CERTS ── */}
+                  {activeTab === 'awards' && (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      {/* Achievements */}
+                      <div className="space-y-4">
+                        <form
+                          onSubmit={handleSaveAchievement}
+                          className="glass-panel-accent rounded-2xl p-5 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-display text-xl uppercase text-white">
+                              {editingAchId ? 'Edit Achievement' : 'Add Achievement'}
+                            </h3>
+                            {editingAchId && (
                               <button
-                                onClick={() =>
-                                  updateSection('experience', (prev) =>
-                                    prev.filter((item) => item.id !== ex.id)
-                                  )
-                                }
-                                className="text-white/40 hover:text-red-400 cursor-pointer"
+                                type="button"
+                                onClick={() => {
+                                  setEditingAchId(null);
+                                  setAchForm(EMPTY_ACHIEVEMENT);
+                                }}
+                                className="font-mono-tech text-[10px] text-white/60 hover:text-white cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                Cancel Edit
                               </button>
+                            )}
+                          </div>
+                          <input
+                            className={inputCls}
+                            placeholder="Achievement Title"
+                            value={achForm.title}
+                            onChange={(e) => setAchForm({ ...achForm, title: e.target.value })}
+                          />
+                          <input
+                            className={inputCls}
+                            placeholder="Meta / Year / Rank (e.g. 2026 · Global Rank ...)"
+                            value={achForm.meta}
+                            onChange={(e) => setAchForm({ ...achForm, meta: e.target.value })}
+                          />
+                          <textarea
+                            rows={2}
+                            className={inputCls}
+                            placeholder="Short description..."
+                            value={achForm.description}
+                            onChange={(e) =>
+                              setAchForm({ ...achForm, description: e.target.value })
+                            }
+                          />
+                          <button
+                            type="submit"
+                            disabled={busyKey === 'ach'}
+                            className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60"
+                          >
+                            {editingAchId ? 'Update Achievement' : 'Save Achievement'}
+                          </button>
+                        </form>
+
+                        <div className="space-y-2.5">
+                          {(portfolio.achievements || []).map((ac) => (
+                            <div
+                              key={ac.id}
+                              className="glass-panel rounded-xl px-4 py-3 flex items-start justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white">{ac.title}</p>
+                                <p className="font-mono-tech text-[10px] text-[var(--accent-bright)]">
+                                  {ac.meta}
+                                </p>
+                                {ac.description && (
+                                  <p className="text-[11px] text-white/55 mt-1">{ac.description}</p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => {
+                                    setEditingAchId(ac.id);
+                                    setAchForm({
+                                      title: ac.title || '',
+                                      meta: ac.meta || '',
+                                      description: ac.description || '',
+                                    });
+                                  }}
+                                  className="p-1.5 text-white/45 hover:text-[var(--accent-bright)] cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteAchievement(ac.id)}
+                                  className="p-1.5 text-white/45 hover:text-red-400 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Certifications */}
+                      <div className="space-y-4">
+                        <form
+                          onSubmit={handleSaveCert}
+                          className="glass-panel-accent rounded-2xl p-5 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-display text-xl uppercase text-white">
+                              {editingCertId ? 'Edit Certification' : 'Add Certification'}
+                            </h3>
+                            {editingCertId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCertId(null);
+                                  setCertForm(EMPTY_CERT);
+                                }}
+                                className="font-mono-tech text-[10px] text-white/60 hover:text-white cursor-pointer"
+                              >
+                                Cancel Edit
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            className={inputCls}
+                            placeholder="Certificate Title"
+                            value={certForm.title}
+                            onChange={(e) => setCertForm({ ...certForm, title: e.target.value })}
+                          />
+                          <input
+                            className={inputCls}
+                            placeholder="Issuer (e.g. HackerRank, NPTEL)"
+                            value={certForm.issuer}
+                            onChange={(e) => setCertForm({ ...certForm, issuer: e.target.value })}
+                          />
+                          <input
+                            className={inputCls}
+                            placeholder="Verification URL (optional)"
+                            value={certForm.credentialUrl}
+                            onChange={(e) =>
+                              setCertForm({ ...certForm, credentialUrl: e.target.value })
+                            }
+                          />
+                          <button
+                            type="submit"
+                            disabled={busyKey === 'cert'}
+                            className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60"
+                          >
+                            {editingCertId ? 'Update Certification' : 'Save Certification'}
+                          </button>
+                        </form>
+
+                        <div className="space-y-2.5">
+                          {(portfolio.certifications || []).map((c) => (
+                            <div
+                              key={c.id}
+                              className="glass-panel rounded-xl px-4 py-3 flex items-start justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white">{c.title}</p>
+                                <p className="font-mono-tech text-[10px] text-[var(--accent-bright)]">
+                                  {c.issuer}
+                                </p>
+                                {c.credentialUrl && (
+                                  <a
+                                    href={c.credentialUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-[10px] text-white/50 hover:text-white underline truncate block mt-0.5"
+                                  >
+                                    {c.credentialUrl}
+                                  </a>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => {
+                                    setEditingCertId(c.id);
+                                    setCertForm({
+                                      title: c.title || '',
+                                      issuer: c.issuer || '',
+                                      credentialUrl: c.credentialUrl || '',
+                                    });
+                                  }}
+                                  className="p-1.5 text-white/45 hover:text-[var(--accent-bright)] cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteCert(c.id)}
+                                  className="p-1.5 text-white/45 hover:text-red-400 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1291,7 +2492,10 @@ export default function AdminPortal() {
                   {/* ── AI CHATBOT CONTROL ── */}
                   {activeTab === 'chatbot' && (
                     <div className="space-y-6">
-                      <div className="glass-panel rounded-2xl p-5 space-y-4">
+                      <form
+                        onSubmit={handleSaveChatbotConfig}
+                        className="glass-panel rounded-2xl p-5 space-y-4"
+                      >
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <h3 className="font-display text-xl uppercase text-white">
                             Chatbot Configuration
@@ -1303,9 +2507,7 @@ export default function AdminPortal() {
                                 : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
                             }`}
                           >
-                            {backendHealth.online
-                              ? `Spring Boot Online (${backendHealth.provider})`
-                              : 'Backend Offline · Local Fallback Active'}
+                            {backendHealth.online ? 'Backend Online' : 'Backend Offline'}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1313,58 +2515,107 @@ export default function AdminPortal() {
                             <label className={labelCls}>Bot Display Name</label>
                             <input
                               className={inputCls}
-                              value={portfolio.chatbot.botName}
+                              value={chatbotDraft.botName}
                               onChange={(e) =>
-                                updateSection('chatbot', (p) => ({ ...p, botName: e.target.value }))
+                                setChatbotDraft((d) => ({ ...d, botName: e.target.value }))
                               }
                             />
                           </div>
                           <div>
-                            <label className={labelCls}>Spring Boot API Base URL</label>
+                            <label className={labelCls}>API Endpoint (env-managed)</label>
                             <input
-                              className={inputCls}
-                              value={portfolio.chatbot.apiBaseUrl}
-                              onChange={(e) =>
-                                updateSection('chatbot', (p) => ({
-                                  ...p,
-                                  apiBaseUrl: e.target.value,
-                                }))
-                              }
-                              placeholder="http://localhost:8080"
+                              className={`${inputCls} opacity-60 cursor-not-allowed`}
+                              value={apiBaseUrl}
+                              readOnly
                             />
                           </div>
+                        </div>
+                        <div>
+                          <label className={labelCls}>Bot Tagline</label>
+                          <input
+                            className={inputCls}
+                            value={chatbotDraft.tagline}
+                            onChange={(e) =>
+                              setChatbotDraft((d) => ({ ...d, tagline: e.target.value }))
+                            }
+                          />
                         </div>
                         <div>
                           <label className={labelCls}>Welcome Message</label>
                           <textarea
                             rows={2}
                             className={inputCls}
-                            value={portfolio.chatbot.welcomeMessage}
+                            value={chatbotDraft.welcomeMessage}
                             onChange={(e) =>
-                              updateSection('chatbot', (p) => ({
-                                ...p,
-                                welcomeMessage: e.target.value,
-                              }))
+                              setChatbotDraft((d) => ({ ...d, welcomeMessage: e.target.value }))
                             }
                           />
                         </div>
                         <div>
-                          <label className={labelCls}>System Prompt (sent to Spring Boot AI)</label>
+                          <label className={labelCls}>System Instructions</label>
                           <textarea
                             rows={2}
                             className={inputCls}
-                            value={portfolio.chatbot.systemPrompt}
+                            value={chatbotDraft.systemPrompt}
                             onChange={(e) =>
-                              updateSection('chatbot', (p) => ({
-                                ...p,
-                                systemPrompt: e.target.value,
-                              }))
+                              setChatbotDraft((d) => ({ ...d, systemPrompt: e.target.value }))
                             }
                           />
                         </div>
-                      </div>
+                        <div>
+                          <label className={labelCls}>Quick Prompts (one per line)</label>
+                          <textarea
+                            rows={3}
+                            className={inputCls}
+                            value={chatbotDraft.quickPromptsText}
+                            onChange={(e) =>
+                              setChatbotDraft((d) => ({ ...d, quickPromptsText: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={handleReindexRag}
+                              disabled={busyKey === 'reindex'}
+                              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 bg-white/[0.04] hover:border-[var(--accent)] text-xs text-white/85 cursor-pointer disabled:opacity-60"
+                            >
+                              <RefreshCw
+                                className={`w-3.5 h-3.5 ${
+                                  busyKey === 'reindex' ? 'animate-spin' : ''
+                                }`}
+                              />
+                              {busyKey === 'reindex' ? 'Reindexing...' : 'Reindex AI Knowledge'}
+                            </button>
+                            {reindexMsg && (
+                              <span
+                                className={`text-[11px] ${
+                                  reindexMsg.type === 'error'
+                                    ? 'text-red-300'
+                                    : 'text-emerald-300'
+                                }`}
+                              >
+                                {reindexMsg.text}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={busyKey === 'chatbot'}
+                            className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                          >
+                            {busyKey === 'chatbot' ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Save className="w-3.5 h-3.5" />
+                            )}
+                            Save Chatbot Config to Database
+                          </button>
+                        </div>
+                      </form>
 
-                      {/* Custom FAQ Knowledge Base */}
+                      {/* Custom Q&A Rules */}
                       <form
                         onSubmit={handleAddFaq}
                         className="glass-panel-accent rounded-2xl p-5 space-y-3"
@@ -1375,7 +2626,7 @@ export default function AdminPortal() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <input
                             className={inputCls}
-                            placeholder="Keywords (comma-separated, e.g. aws, cert, cloud)"
+                            placeholder="Keywords (comma-separated, e.g. aws, cloud)"
                             value={newFaq.keywords}
                             onChange={(e) => setNewFaq({ ...newFaq, keywords: e.target.value })}
                           />
@@ -1395,9 +2646,10 @@ export default function AdminPortal() {
                         />
                         <button
                           type="submit"
-                          className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer"
+                          disabled={busyKey === 'faq'}
+                          className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60"
                         >
-                          Save Rule
+                          {busyKey === 'faq' ? 'Saving...' : 'Save Rule to DB'}
                         </button>
 
                         <div className="pt-3 space-y-2">
@@ -1406,7 +2658,7 @@ export default function AdminPortal() {
                               key={faq.id}
                               className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-start justify-between gap-3"
                             >
-                              <div className="text-xs">
+                              <div className="text-xs min-w-0">
                                 <p className="font-mono-tech text-[10px] text-[var(--accent-bright)]">
                                   Keywords: {faq.keywords}
                                 </p>
@@ -1414,15 +2666,9 @@ export default function AdminPortal() {
                               </div>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  updateSection('chatbot', (p) => ({
-                                    ...p,
-                                    customFaqs: (p.customFaqs || []).filter(
-                                      (f) => f.id !== faq.id
-                                    ),
-                                  }))
-                                }
-                                className="text-white/40 hover:text-red-400 cursor-pointer"
+                                onClick={() => handleDeleteFaq(faq.id)}
+                                disabled={busyKey === `del-faq-${faq.id}`}
+                                className="text-white/40 hover:text-red-400 cursor-pointer shrink-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1433,21 +2679,33 @@ export default function AdminPortal() {
 
                       {/* Conversation Logs */}
                       <div className="glass-panel rounded-2xl p-5 space-y-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <h3 className="font-display text-xl uppercase text-white">
                             Recent Chat Logs
                           </h3>
-                          <button
-                            onClick={async () => {
-                              clearLocalChatLogs();
-                              await clearBackendChatHistory(portfolio.chatbot.apiBaseUrl);
-                              setBackendLogs([]);
-                              showToast('Chat logs cleared.');
-                            }}
-                            className="text-[11px] font-mono-tech text-red-300/80 hover:text-red-300 cursor-pointer"
-                          >
-                            Clear Logs
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={refreshHealthAndLogs}
+                              className="text-[11px] font-mono-tech text-white/60 hover:text-white cursor-pointer"
+                            >
+                              Refresh
+                            </button>
+                            <button
+                              onClick={async () => {
+                                const res = await apiClearChatHistory(apiBaseUrl);
+                                clearLocalChatLogs();
+                                if (res.ok) {
+                                  setBackendLogs([]);
+                                  notify('Chat logs cleared.');
+                                } else {
+                                  notify(res.error || 'Could not clear backend logs.', 'error');
+                                }
+                              }}
+                              className="text-[11px] font-mono-tech text-red-300/80 hover:text-red-300 cursor-pointer"
+                            >
+                              Clear Logs
+                            </button>
+                          </div>
                         </div>
                         <div className="space-y-2 max-h-60 overflow-y-auto">
                           {[...backendLogs, ...localChatLogs].length === 0 ? (
@@ -1459,7 +2717,7 @@ export default function AdminPortal() {
                                 className="p-3 rounded-xl bg-black/40 border border-white/10 text-xs space-y-1"
                               >
                                 <div className="flex justify-between font-mono-tech text-[10px] text-white/40">
-                                  <span>{log.source || 'spring-boot'}</span>
+                                  <span>{log.source || 'assistant'}</span>
                                   <span>{log.timestamp?.slice(11, 19) || ''}</span>
                                 </div>
                                 <p className="text-white">
@@ -1483,14 +2741,14 @@ export default function AdminPortal() {
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div>
                           <h3 className="font-display text-2xl uppercase text-white">
-                            Unanswered Questions ({allUnanswered.length})
+                            Unanswered Questions ({unansweredQuestions.length})
                           </h3>
                           <p className="font-mono-tech text-[10px] text-white/50 mt-0.5">
-                            Questions visitors asked that the AI knowledge base didn&apos;t cover yet. Add an answer below to teach the chatbot immediately.
+                            Questions stored in PostgreSQL when the assistant lacked context. Answer them below to train the AI immediately.
                           </p>
                         </div>
                         <button
-                          onClick={refreshBackend}
+                          onClick={refreshUnansweredDb}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-white/75 hover:text-white cursor-pointer"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
@@ -1498,12 +2756,12 @@ export default function AdminPortal() {
                         </button>
                       </div>
 
-                      {allUnanswered.length === 0 ? (
+                      {unansweredQuestions.length === 0 ? (
                         <div className="glass-panel rounded-2xl p-10 text-center text-xs text-white/45">
-                          No unanswered questions yet — your AI assistant has covered everything asked so far.
+                          No unanswered questions stored in the database yet.
                         </div>
                       ) : (
-                        allUnanswered.map((item) => {
+                        unansweredQuestions.map((item) => {
                           const isPending = item.status === 'pending';
                           const isEditing = answeringId === item.id;
                           return (
@@ -1528,7 +2786,9 @@ export default function AdminPortal() {
                                       {isPending ? 'Pending' : 'Resolved'}
                                     </span>
                                     <span className="font-mono-tech text-[10px] text-white/40">
-                                      {item.timestamp ? new Date(item.timestamp).toLocaleString() : ''}
+                                      {item.timestamp
+                                        ? new Date(item.timestamp).toLocaleString()
+                                        : ''}
                                     </span>
                                   </div>
                                   <p className="text-sm font-semibold text-white mt-2">
@@ -1550,13 +2810,15 @@ export default function AdminPortal() {
                                   {isPending && (
                                     <button
                                       onClick={() => handleResolveUnanswered(item, false)}
+                                      disabled={busyKey === `uq-${item.id}`}
                                       className="px-2.5 py-1.5 rounded-lg border border-white/15 text-[11px] text-white/75 hover:text-white cursor-pointer"
                                     >
                                       Mark Done
                                     </button>
                                   )}
                                   <button
-                                    onClick={() => handleDeleteUnanswered(item)}
+                                    onClick={() => handleDeleteUnanswered(item.id)}
+                                    disabled={busyKey === `del-uq-${item.id}`}
                                     className="p-1.5 rounded-lg border border-white/10 text-white/45 hover:text-red-400 cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1585,7 +2847,8 @@ export default function AdminPortal() {
                                   />
                                   <button
                                     onClick={() => handleResolveUnanswered(item, true)}
-                                    className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer"
+                                    disabled={busyKey === `uq-${item.id}`}
+                                    className="btn-accent-glow px-4 py-2 rounded-xl text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60"
                                   >
                                     Save Answer &amp; Train AI
                                   </button>
@@ -1598,59 +2861,101 @@ export default function AdminPortal() {
                     </div>
                   )}
 
-                  {/* ── INBOX ── */}
+                  {/* ── INBOX (PAGINATED DB) ── */}
                   {activeTab === 'inbox' && (
                     <div className="space-y-4">
-                      <h3 className="font-display text-2xl uppercase text-white">
-                        Contact Messages ({messages.length})
-                      </h3>
-                      {messages.length === 0 ? (
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <h3 className="font-display text-2xl uppercase text-white">
+                          Contact Messages ({messagesPage.totalElements || 0})
+                        </h3>
+                        <button
+                          onClick={() => loadMessagesPage(messagesPage.page || 0, 10)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-white/75 hover:text-white cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Refresh
+                        </button>
+                      </div>
+
+                      {messagesPage.content.length === 0 ? (
                         <div className="glass-panel rounded-2xl p-10 text-center text-xs text-white/45">
-                          Inbox is empty. Messages submitted via the Contact form will appear here.
+                          Inbox is empty. Contact form submissions are stored directly in PostgreSQL.
                         </div>
                       ) : (
-                        messages.map((m) => (
-                          <div
-                            key={m.id}
-                            className={`rounded-2xl p-5 border transition-colors ${
-                              m.read
-                                ? 'glass-panel border-white/10'
-                                : 'glass-panel-accent border-[rgba(var(--accent-rgb),0.45)]'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-4">
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  {!m.read && (
-                                    <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
-                                  )}
-                                  <h4 className="text-sm font-semibold text-white">{m.subject}</h4>
+                        <>
+                          {messagesPage.content.map((m) => (
+                            <div
+                              key={m.id}
+                              className={`rounded-2xl p-5 border transition-colors ${
+                                m.read
+                                  ? 'glass-panel border-white/10'
+                                  : 'glass-panel-accent border-[rgba(var(--accent-rgb),0.45)]'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    {!m.read && (
+                                      <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
+                                    )}
+                                    <h4 className="text-sm font-semibold text-white truncate">
+                                      {m.subject}
+                                    </h4>
+                                  </div>
+                                  <p className="font-mono-tech text-[11px] text-[var(--accent-bright)] mt-0.5 truncate">
+                                    {m.name} · {m.email}
+                                  </p>
                                 </div>
-                                <p className="font-mono-tech text-[11px] text-[var(--accent-bright)] mt-0.5">
-                                  {m.name} · {m.email}
-                                </p>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    onClick={() => handleToggleMessageRead(m)}
+                                    disabled={busyKey === `msg-r-${m.id}`}
+                                    className="px-2.5 py-1 rounded-lg border border-white/15 text-[11px] text-white/75 hover:text-white cursor-pointer"
+                                  >
+                                    {m.read ? 'Mark Unread' : 'Mark Read'}
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteMessage(m.id)}
+                                    disabled={busyKey === `msg-d-${m.id}`}
+                                    className="p-1.5 rounded-lg border border-white/10 text-white/45 hover:text-red-400 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  onClick={() => markMessageRead(m.id, !m.read)}
-                                  className="px-2.5 py-1 rounded-lg border border-white/15 text-[11px] text-white/75 hover:text-white cursor-pointer"
-                                >
-                                  {m.read ? 'Mark Unread' : 'Mark Read'}
-                                </button>
-                                <button
-                                  onClick={() => deleteMessage(m.id)}
-                                  className="p-1.5 rounded-lg border border-white/10 text-white/45 hover:text-red-400 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                              <p className="mt-3 text-xs leading-relaxed text-white/75 whitespace-pre-wrap">
+                                {m.body}
+                              </p>
+                              <p className="mt-2 font-mono-tech text-[10px] text-white/35">
+                                {m.createdAt ? new Date(m.createdAt).toLocaleString() : ''}
+                              </p>
                             </div>
-                            <p className="mt-3 text-xs leading-relaxed text-white/75">{m.body}</p>
-                            <p className="mt-2 font-mono-tech text-[10px] text-white/35">
-                              {new Date(m.createdAt).toLocaleString()}
-                            </p>
-                          </div>
-                        ))
+                          ))}
+
+                          {messagesPage.totalPages > 1 && (
+                            <div className="flex items-center justify-between pt-2">
+                              <button
+                                disabled={messagesPage.page <= 0}
+                                onClick={() => loadMessagesPage(messagesPage.page - 1, 10)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-white/80 disabled:opacity-40 cursor-pointer"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                                Prev
+                              </button>
+                              <span className="font-mono-tech text-[11px] text-white/50">
+                                Page {messagesPage.page + 1} of {messagesPage.totalPages}
+                              </span>
+                              <button
+                                disabled={messagesPage.last}
+                                onClick={() => loadMessagesPage(messagesPage.page + 1, 10)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-white/80 disabled:opacity-40 cursor-pointer"
+                              >
+                                Next
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -1668,11 +2973,9 @@ export default function AdminPortal() {
                             return (
                               <button
                                 key={preset.id}
-                                onClick={() => {
-                                  updateSection('brand', (p) => ({ ...p, accentId: preset.id }));
-                                  showToast(`Theme switched to ${preset.name}.`);
-                                }}
-                                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                                onClick={() => handleAccentPreset(preset)}
+                                disabled={busyKey === `accent-${preset.id}`}
+                                className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-60 ${
                                   selected
                                     ? 'border-white/50 bg-white/10'
                                     : 'border-white/10 bg-black/40 hover:border-white/25'
@@ -1693,7 +2996,10 @@ export default function AdminPortal() {
                         </div>
                       </div>
 
-                      <div className="glass-panel rounded-2xl p-5 space-y-3">
+                      <form
+                        onSubmit={handleSaveSocials}
+                        className="glass-panel rounded-2xl p-5 space-y-3"
+                      >
                         <h3 className="font-display text-xl uppercase text-white">
                           Social &amp; Contact Links
                         </h3>
@@ -1702,18 +3008,28 @@ export default function AdminPortal() {
                             <label className={labelCls}>{key}</label>
                             <input
                               className={inputCls}
-                              value={portfolio.socials[key] || ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                updateSection('socials', (p) => ({ ...p, [key]: val }));
-                                if (key === 'email' || key === 'phone') {
-                                  updateSection('about', (a) => ({ ...a, [key]: val }));
-                                }
-                              }}
+                              value={socialsDraft[key] || ''}
+                              onChange={(e) =>
+                                setSocialsDraft((s) => ({ ...s, [key]: e.target.value }))
+                              }
                             />
                           </div>
                         ))}
-                      </div>
+                        <div className="pt-1">
+                          <button
+                            type="submit"
+                            disabled={busyKey === 'socials'}
+                            className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase text-white cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                          >
+                            {busyKey === 'socials' ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Save className="w-3.5 h-3.5" />
+                            )}
+                            Save Contact Links to DB
+                          </button>
+                        </div>
+                      </form>
 
                       <form
                         onSubmit={handleUpdateCredentials}
@@ -1725,11 +3041,14 @@ export default function AdminPortal() {
                             Admin Credentials
                           </h3>
                           <span className="font-mono-tech text-[10px] text-white/50">
-                            Active user: <span className="text-[var(--accent-bright)]">{adminAuth.username}</span>
+                            Active user:{' '}
+                            <span className="text-[var(--accent-bright)]">
+                              {adminUsername || 'admin'}
+                            </span>
                           </span>
                         </div>
-                        <p className="font-mono-tech text-[10px] text-amber-300/80">
-                          Note: Stored locally in browser for demo CMS access. For production multi-user security, protect admin routes with Spring Security / JWT.
+                        <p className="font-mono-tech text-[10px] text-emerald-300/80">
+                          Stored in PostgreSQL with BCrypt password hashing and verified via signed Bearer tokens.
                         </p>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1852,34 +3171,14 @@ export default function AdminPortal() {
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-3">
-                          <button
-                            type="submit"
-                            className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase text-white cursor-pointer"
-                          >
-                            Update Login
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              resetAdminCredentials();
-                              setCredForm({
-                                username: 'admin',
-                                currentPassword: '',
-                                newPassword: '',
-                                confirmPassword: '',
-                              });
-                              setCredFeedback({
-                                type: 'success',
-                                text: 'Credentials reset to default.',
-                              });
-                              showToast('Credentials reset.');
-                            }}
-                            className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/[0.04] hover:border-white/35 text-xs text-white/75 hover:text-white cursor-pointer"
-                          >
-                            Reset to Default
-                          </button>
-                        </div>
+                        <button
+                          type="submit"
+                          disabled={busyKey === 'creds'}
+                          className="btn-accent-glow px-5 py-2.5 rounded-xl text-xs font-bold uppercase text-white cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                        >
+                          {busyKey === 'creds' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          {busyKey === 'creds' ? 'Updating...' : 'Update Login'}
+                        </button>
                       </form>
                     </div>
                   )}
@@ -1892,4 +3191,3 @@ export default function AdminPortal() {
     </AnimatePresence>
   );
 }
-

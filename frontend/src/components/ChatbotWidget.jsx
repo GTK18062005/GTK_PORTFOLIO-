@@ -50,7 +50,7 @@ function renderRichText(text) {
 }
 
 export default function ChatbotWidget() {
-  const { portfolio, isChatOpen, setIsChatOpen, logChatInteraction, addUnansweredQuestion } =
+  const { portfolio, isChatOpen, setIsChatOpen, logChatInteraction, refreshUnansweredDb } =
     usePortfolio();
   const { chatbot } = portfolio;
 
@@ -159,11 +159,7 @@ export default function ChatbotWidget() {
     });
 
     if (result.unanswered) {
-      addUnansweredQuestion({
-        sessionId,
-        question: text,
-        botReply: result.reply,
-      });
+      refreshUnansweredDb?.();
     }
   };
 

@@ -389,7 +389,7 @@ export const DEFAULT_PORTFOLIO = {
     botName: 'MyAI · Tharun Assistant',
     tagline: 'Powered by Spring Boot + AI',
     welcomeMessage:
-      "Hi! I'm **MyAI**, Tharun Kumar Gangavarapu's personal AI representative powered by **Spring Boot + Hybrid RAG + Gemini**. Ask me about **BalanceVault**, **VVIT Placement Portal**, **PTMS**, **MSAF-Net research**, **Kho-Kho & Kabaddi captaincy**, or **how I started coding**!",
+      "Hi! I'm **MyAI**, Tharun Kumar Gangavarapu's personal AI representative. Ask me about **BalanceVault**, **VVIT Placement Portal**, **PTMS**, **MSAF-Net research**, **Kho-Kho & Kabaddi captaincy**, or **how I started coding**!",
     systemPrompt:
       "You are MyAI, the sharp, honest, and helpful portfolio assistant for Tharun Kumar Gangavarapu (B.Tech IT, VVIT, 2027), a Java Backend & AI Engineer. Speak in the first person, stay concise (3–5 sentences), distinguish implemented features from planned roadmap items, and present MSAF-Net metrics strictly as experimental subject-level test-split results (n=51, not clinical validation or accepted IEEE publication).",
     apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || 'https://gtk-portfolio.onrender.com').replace(/\/$/, ''),

@@ -6,6 +6,8 @@ import {
   Bot,
   Briefcase,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   ExternalLink,
   FlaskConical,
@@ -14,6 +16,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
@@ -23,7 +26,10 @@ import {
 } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { BrandMonogram } from './BrandIcons';
+import { apiGetProjectsPage } from '../services/apiClient';
 import { sendEmailEscalation } from '../services/chatService';
+
+const PAGE_SIZE = 6;
 
 function SectionEyebrow({ number, label }) {
   return (
@@ -36,9 +42,20 @@ function SectionEyebrow({ number, label }) {
 }
 
 export default function PortfolioSections() {
-  const { portfolio, addContactMessage, setIsChatOpen, setIsAdminOpen } = usePortfolio();
+  const { apiBaseUrl, portfolio, submitContactDb, setIsChatOpen, setIsAdminOpen } = usePortfolio();
 
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [projectPage, setProjectPage] = useState(0);
+  const [pageData, setPageData] = useState({
+    content: null,
+    totalElements: 0,
+    totalPages: 1,
+    categories: [],
+    loading: false,
+  });
+
   const [selectedProject, setSelectedProject] = useState(null);
   const [copiedKey, setCopiedKey] = useState('');
 
@@ -51,21 +68,84 @@ export default function PortfolioSections() {
   const [formStatus, setFormStatus] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const categories = ['All', ...new Set(portfolio.projects.map((p) => p.category))];
+  // Debounce search query (300ms) for snappy server-side querying
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setProjectPage(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  // Fetch paginated, filtered, searched projects directly from Spring Boot / Supabase DB
+  useEffect(() => {
+    let active = true;
+    setPageData((prev) => ({ ...prev, loading: true }));
+    apiGetProjectsPage(apiBaseUrl, {
+      category: selectedCategory,
+      search: debouncedSearch,
+      page: projectPage,
+      size: PAGE_SIZE,
+    }).then((res) => {
+      if (!active) return;
+      if (res.ok && res.data && Array.isArray(res.data.content)) {
+        setPageData({
+          content: res.data.content,
+          totalElements: res.data.totalElements ?? res.data.content.length,
+          totalPages: Math.max(1, res.data.totalPages ?? 1),
+          categories: res.data.categories || [],
+          loading: false,
+        });
+      } else {
+        // Graceful fallback to hydrated portfolio list if network is waking up
+        setPageData((prev) => ({ ...prev, content: null, loading: false }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [apiBaseUrl, selectedCategory, debouncedSearch, projectPage, portfolio.projects.length]);
+
+  const localCategories = [...new Set(portfolio.projects.map((p) => p.category))];
+  const categories = [
+    'All',
+    ...(pageData.categories.length > 0 ? pageData.categories : localCategories),
+  ];
+
+  // Auto-reset filter if deleted project left current category empty
   useEffect(() => {
     if (selectedCategory !== 'All' && !categories.includes(selectedCategory)) {
       setSelectedCategory('All');
+      setProjectPage(0);
     }
-  }, [categories, selectedCategory]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portfolio.projects.length]);
 
-  const filteredProjects =
-    selectedCategory === 'All'
-      ? portfolio.projects
-      : portfolio.projects.filter((p) => p.category === selectedCategory);
+  const displayedProjects = (() => {
+    if (Array.isArray(pageData.content)) return pageData.content;
+    const s = debouncedSearch.toLowerCase();
+    return portfolio.projects
+      .filter((p) => selectedCategory === 'All' || p.category === selectedCategory)
+      .filter(
+        (p) =>
+          !s ||
+          p.title.toLowerCase().includes(s) ||
+          (p.summary || '').toLowerCase().includes(s) ||
+          (p.tech || []).join(' ').toLowerCase().includes(s)
+      )
+      .slice(projectPage * PAGE_SIZE, (projectPage + 1) * PAGE_SIZE);
+  })();
+
+  const totalProjectsShown = Array.isArray(pageData.content)
+    ? pageData.totalElements
+    : portfolio.projects.length;
+  const totalPages = Array.isArray(pageData.content)
+    ? pageData.totalPages
+    : Math.max(1, Math.ceil(portfolio.projects.length / PAGE_SIZE));
 
   const skillCategories = [...new Set(portfolio.skills.map((s) => s.category))];
   const msafProject = portfolio.projects.find(
-    (p) => p.id === 'p4' || p.title.toLowerCase().includes('msaf-net')
+    (p) => p.id === 'p4' || (p.title || '').toLowerCase().includes('msaf-net')
   );
 
   const handleCopy = (key, value) => {
@@ -81,9 +161,14 @@ export default function PortfolioSections() {
       return;
     }
     setSubmitting(true);
-    addContactMessage(formState);
+    const dbRes = await submitContactDb({
+      name: formState.name.trim(),
+      email: formState.email.trim(),
+      subject: formState.subject.trim() || 'Portfolio Inquiry',
+      body: formState.body.trim(),
+    });
     const emailRes = await sendEmailEscalation({
-      apiBaseUrl: portfolio.chatbot.apiBaseUrl,
+      apiBaseUrl,
       name: formState.name.trim(),
       email: formState.email.trim(),
       subject: formState.subject.trim() || 'Portfolio Inquiry',
@@ -91,13 +176,21 @@ export default function PortfolioSections() {
       sessionId: 'contact-form',
     });
     setSubmitting(false);
-    setFormState({ name: '', email: '', subject: '', body: '' });
-    setFormStatus({
-      type: 'success',
-      text: emailRes?.sent
-        ? 'Message saved to Admin Inbox AND emailed directly via Gmail SMTP!'
-        : 'Message saved to the Admin Access Inbox (start Spring Boot backend for live Gmail SMTP delivery).',
-    });
+
+    if (dbRes?.ok || emailRes?.sent) {
+      setFormState({ name: '', email: '', subject: '', body: '' });
+      setFormStatus({
+        type: 'success',
+        text: emailRes?.sent
+          ? 'Message saved to database & emailed directly!'
+          : 'Message saved to the database Inbox!',
+      });
+    } else {
+      setFormStatus({
+        type: 'error',
+        text: dbRes?.error || 'Could not send message right now. Please email directly.',
+      });
+    }
     setTimeout(() => setFormStatus(null), 6000);
   };
 
@@ -160,7 +253,7 @@ export default function PortfolioSections() {
               viewport={{ once: true, amount: 0.2 }}
               className="lg:col-span-7 grid grid-cols-1 md:grid-cols-3 gap-4"
             >
-              {portfolio.about.highlights.map((item, idx) => (
+              {(portfolio.about.highlights || []).map((item, idx) => (
                 <div
                   key={item.id}
                   className="glass-panel rounded-2xl p-6 hover:border-[rgba(var(--accent-rgb),0.4)] transition-all group"
@@ -185,11 +278,12 @@ export default function PortfolioSections() {
                   </div>
                   <div>
                     <p className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[var(--accent-bright)]">
-                      LIVE PORTFOLIO ARCHITECTURE
+                      FULL-STACK DATABASE ARCHITECTURE
                     </p>
                     <p className="mt-1 text-sm text-white/85">
-                      100% <span className="text-white font-semibold">React + Vite</span> frontend &amp; Admin CMS paired with a dedicated{' '}
-                      <span className="text-white font-semibold">Spring Boot (Java 21)</span> AI Chatbot API (`POST /api/chat`).
+                      <span className="text-white font-semibold">React (Lazy Loaded)</span> +{' '}
+                      <span className="text-white font-semibold">Spring Boot (Java 21)</span> +{' '}
+                      <span className="text-white font-semibold">Supabase PostgreSQL</span> with server-side pagination, BCrypt Admin CMS, and live AI sync.
                     </p>
                   </div>
                 </div>
@@ -206,10 +300,10 @@ export default function PortfolioSections() {
         </div>
       </section>
 
-      {/* ─── WORK / PROJECTS SECTION ───────────────────────────────────── */}
+      {/* ─── WORK / PROJECTS SECTION (Server Pagination + Search) ──────── */}
       <section id="work" className="py-24 border-t border-white/[0.06] relative">
         <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
             <div>
               <SectionEyebrow number="02" label="FEATURED PROJECTS & RESEARCH" />
               <h2 className="font-display text-3xl sm:text-5xl uppercase text-white">
@@ -217,14 +311,39 @@ export default function PortfolioSections() {
               </h2>
             </div>
 
-            {/* Category Filter Pills */}
+            {/* Search Input */}
+            <div className="relative w-full lg:w-80">
+              <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search projects or tech..."
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[var(--accent)]"
+              />
+              {searchInput && (
+                <button
+                  onClick={() => setSearchInput('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
             <div className="flex flex-wrap gap-2">
               {categories.map((cat) => {
                 const active = selectedCategory === cat;
                 return (
                   <button
                     key={cat}
-                    onClick={() => setSelectedCategory(cat)}
+                    onClick={() => {
+                      setSelectedCategory(cat);
+                      setProjectPage(0);
+                    }}
                     className={`px-4 py-2 rounded-lg text-[11px] font-semibold tracking-[0.14em] uppercase transition-all cursor-pointer ${
                       active
                         ? 'btn-accent-glow text-white'
@@ -236,81 +355,136 @@ export default function PortfolioSections() {
                 );
               })}
             </div>
+            <span className="font-mono-tech text-[11px] text-white/45">
+              {totalProjectsShown} project{totalProjectsShown === 1 ? '' : 's'}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredProjects.map((project, idx) => (
-              <motion.article
-                key={project.id}
-                layout
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ delay: idx * 0.04 }}
-                onClick={() => setSelectedProject(project)}
-                className="glass-panel rounded-2xl p-6 flex flex-col justify-between group cursor-pointer hover:border-[rgba(var(--accent-rgb),0.48)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
-              >
+          {/* Project Grid with Skeleton Loading */}
+          {pageData.loading && !displayedProjects.length ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((n) => (
                 <div
-                  className="pointer-events-none absolute -top-16 -right-16 w-40 h-40 rounded-full opacity-0 group-hover:opacity-20 blur-3xl transition-opacity duration-500"
-                  style={{ background: 'var(--accent)' }}
+                  key={n}
+                  className="h-64 rounded-2xl border border-white/10 bg-white/[0.03] animate-pulse"
                 />
+              ))}
+            </div>
+          ) : displayedProjects.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-12 text-center">
+              <p className="text-sm text-white/65">No projects matched your search/filter.</p>
+              <button
+                onClick={() => {
+                  setSearchInput('');
+                  setSelectedCategory('All');
+                  setProjectPage(0);
+                }}
+                className="mt-4 px-4 py-2 rounded-lg border border-white/15 text-xs text-[var(--accent-bright)] hover:bg-white/5 cursor-pointer"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 transition-opacity ${pageData.loading ? 'opacity-65' : 'opacity-100'}`}>
+              {displayedProjects.map((project, idx) => (
+                <motion.article
+                  key={project.id}
+                  layout
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ delay: idx * 0.04 }}
+                  onClick={() => setSelectedProject(project)}
+                  className="glass-panel rounded-2xl p-6 flex flex-col justify-between group cursor-pointer hover:border-[rgba(var(--accent-rgb),0.48)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
+                >
+                  <div
+                    className="pointer-events-none absolute -top-16 -right-16 w-40 h-40 rounded-full opacity-0 group-hover:opacity-20 blur-3xl transition-opacity duration-500"
+                    style={{ background: 'var(--accent)' }}
+                  />
 
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="px-2.5 py-1 rounded-md bg-[rgba(var(--accent-rgb),0.12)] border border-[rgba(var(--accent-rgb),0.28)] font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-bright)]">
-                      {project.category}
-                    </span>
-                    <span className="font-mono-tech text-[11px] text-white/40">{project.year}</span>
-                  </div>
-
-                  {project.status && (
-                    <p className="font-mono-tech text-[10px] uppercase tracking-wider text-white/45 mb-2">
-                      {project.status}
-                    </p>
-                  )}
-
-                  <h3 className="font-display text-2xl uppercase tracking-wide text-white group-hover:text-[var(--accent-bright)] transition-colors leading-tight">
-                    {project.title}
-                  </h3>
-                  <p className="mt-3 text-xs leading-relaxed text-white/60">
-                    {project.summary}
-                  </p>
-
-                  {project.metrics && (
-                    <div className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-emerald-300/85">
-                      <Sparkles className="w-3 h-3 shrink-0" />
-                      <span>{project.metrics}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-white/[0.08]">
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {project.tech.slice(0, 4).map((t) => (
-                      <span
-                        key={t}
-                        className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] font-mono-tech text-[10px] text-white/65"
-                      >
-                        {t}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className="px-2.5 py-1 rounded-md bg-[rgba(var(--accent-rgb),0.12)] border border-[rgba(var(--accent-rgb),0.28)] font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-bright)]">
+                        {project.category}
                       </span>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-white/75 group-hover:text-[var(--accent-bright)] transition-colors">
-                    <span>Inspect Architecture</span>
-                    <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </div>
-                </div>
-              </motion.article>
-            ))}
-          </div>
+                      <span className="font-mono-tech text-[11px] text-white/40">{project.year}</span>
+                    </div>
 
-          {/* Dedicated MSAF-Net Research Spotlight */}
+                    {project.status && (
+                      <p className="font-mono-tech text-[10px] uppercase tracking-wider text-white/45 mb-2">
+                        {project.status}
+                      </p>
+                    )}
+
+                    <h3 className="font-display text-2xl uppercase tracking-wide text-white group-hover:text-[var(--accent-bright)] transition-colors leading-tight">
+                      {project.title}
+                    </h3>
+                    <p className="mt-3 text-xs leading-relaxed text-white/60">
+                      {project.summary}
+                    </p>
+
+                    {project.metrics && (
+                      <div className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-emerald-300/85">
+                        <Sparkles className="w-3 h-3 shrink-0" />
+                        <span>{project.metrics}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-white/[0.08]">
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {(project.tech || []).slice(0, 4).map((t) => (
+                        <span
+                          key={t}
+                          className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] font-mono-tech text-[10px] text-white/65"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-white/75 group-hover:text-[var(--accent-bright)] transition-colors">
+                      <span>Inspect Architecture</span>
+                      <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </div>
+                  </div>
+                </motion.article>
+              ))}
+            </div>
+          )}
+
+          {/* Server-Side Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="mt-10 flex items-center justify-center gap-3">
+              <button
+                disabled={projectPage <= 0}
+                onClick={() => setProjectPage((p) => Math.max(0, p - 1))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-white/12 bg-white/[0.03] text-xs text-white/80 hover:border-[var(--accent)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Prev
+              </button>
+              <span className="font-mono-tech text-xs text-white/60 px-3">
+                Page <span className="text-white font-semibold">{projectPage + 1}</span> of{' '}
+                {totalPages}
+              </span>
+              <button
+                disabled={projectPage >= totalPages - 1}
+                onClick={() => setProjectPage((p) => Math.min(totalPages - 1, p + 1))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-white/12 bg-white/[0.03] text-xs text-white/80 hover:border-[var(--accent)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+              >
+                Next
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Dedicated MSAF-Net Research Spotlight (hidden automatically if removed in Admin) */}
           {msafProject && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
-              className="mt-10 glass-panel-accent rounded-2xl p-6 sm:p-8"
+              className="mt-12 glass-panel-accent rounded-2xl p-6 sm:p-8"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-3">
@@ -319,12 +493,10 @@ export default function PortfolioSections() {
                     <span>Deep Learning Research Spotlight · IEEE Conference Goal</span>
                   </div>
                   <h3 className="font-display text-2xl sm:text-3xl uppercase text-white">
-                    MSAF-Net: Tri-Modal 3D Multi-Scale Attention Fusion
+                    {msafProject.title}
                   </h3>
                   <p className="text-xs sm:text-sm leading-relaxed text-white/70">
-                    Predicting MCI-to-Alzheimer&apos;s conversion using multimodal{' '}
-                    <span className="text-white font-medium">MRI, FDG-PET, and clinical data</span>{' '}
-                    on the ADNI dataset with 3D dilated convolutions, CBAM attention, and subject-level evaluation.
+                    {msafProject.summary}
                   </p>
                   <p className="font-mono-tech text-[10px] text-amber-300/85">
                     Note: Experimental metrics below are from the reported subject-level test split — not clinically validated diagnostic performance or an accepted IEEE publication.
@@ -362,9 +534,12 @@ export default function PortfolioSections() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {portfolio.additionalProjects.map((ap) => (
-                  <div
+                  <a
                     key={ap.id}
-                    className="glass-panel rounded-xl p-4 hover:border-[rgba(var(--accent-rgb),0.35)] transition-colors"
+                    href={ap.repoUrl || 'https://github.com/GTK18062005'}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="glass-panel rounded-xl p-4 hover:border-[rgba(var(--accent-rgb),0.4)] transition-colors block"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h4 className="text-sm font-semibold text-white">{ap.title}</h4>
@@ -373,7 +548,7 @@ export default function PortfolioSections() {
                       </span>
                     </div>
                     <p className="mt-1.5 text-xs text-white/55">{ap.description}</p>
-                  </div>
+                  </a>
                 ))}
               </div>
             </div>
@@ -390,7 +565,7 @@ export default function PortfolioSections() {
               TECHNICAL <span className="text-accent-gradient">SKILLS</span>
             </h2>
             <p className="mt-2 font-mono-tech text-[11px] text-white/45">
-              Core Java/Spring Boot strengths distinguished from tools currently being explored in projects &amp; research.
+              Synced live from PostgreSQL — core Java/Spring Boot strengths alongside tools explored in projects &amp; research.
             </p>
           </div>
 
@@ -525,20 +700,37 @@ export default function PortfolioSections() {
 
               {portfolio.certifications?.length > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {portfolio.certifications.map((cert) => (
-                    <div
-                      key={cert.id}
-                      className="glass-panel rounded-xl px-4 py-3.5 flex items-center gap-3"
-                    >
-                      <Award className="w-4 h-4 text-[var(--accent-bright)] shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white truncate">{cert.title}</p>
-                        <p className="font-mono-tech text-[10px] text-white/50 truncate">
-                          {cert.issuer}
-                        </p>
+                  {portfolio.certifications.map((cert) => {
+                    const inner = (
+                      <>
+                        <Award className="w-4 h-4 text-[var(--accent-bright)] shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-white truncate">{cert.title}</p>
+                          <p className="font-mono-tech text-[10px] text-white/50 truncate">
+                            {cert.issuer}
+                          </p>
+                        </div>
+                      </>
+                    );
+                    return cert.credentialUrl ? (
+                      <a
+                        key={cert.id}
+                        href={cert.credentialUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="glass-panel rounded-xl px-4 py-3.5 flex items-center gap-3 hover:border-[rgba(var(--accent-rgb),0.45)] transition-colors"
+                      >
+                        {inner}
+                      </a>
+                    ) : (
+                      <div
+                        key={cert.id}
+                        className="glass-panel rounded-xl px-4 py-3.5 flex items-center gap-3"
+                      >
+                        {inner}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -739,7 +931,7 @@ export default function PortfolioSections() {
           <div className="flex items-center gap-3">
             <BrandMonogram initials={portfolio.brand.initials} className="w-8 h-7" />
             <span className="font-mono-tech text-[11px] text-white/45">
-              © {new Date().getFullYear()} {portfolio.brand.fullName || portfolio.brand.name}. React + Spring Boot AI Chatbot.
+              © {new Date().getFullYear()} {portfolio.brand.fullName || portfolio.brand.name}. React + Spring Boot + PostgreSQL.
             </span>
           </div>
 
@@ -811,7 +1003,7 @@ export default function PortfolioSections() {
                   Technologies Used
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {selectedProject.tech.map((t) => (
+                  {(selectedProject.tech || []).map((t) => (
                     <span
                       key={t}
                       className="px-3 py-1 rounded-lg bg-white/[0.05] border border-white/12 font-mono-tech text-xs text-white/80"
@@ -835,10 +1027,12 @@ export default function PortfolioSections() {
                 {selectedProject.liveUrl && selectedProject.liveUrl !== selectedProject.repoUrl && (
                   <a
                     href={selectedProject.liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 bg-white/[0.04] hover:border-white/35 text-xs font-bold uppercase tracking-wider text-white/90"
                   >
                     <ExternalLink className="w-4 h-4" />
-                    Preview
+                    Live Preview
                   </a>
                 )}
                 <button

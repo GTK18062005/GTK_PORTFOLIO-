@@ -10,6 +10,7 @@ import com.tharun.chatbot.repository.ChatLogRepository;
 import com.tharun.chatbot.repository.UnansweredQuestionRepository;
 import com.tharun.chatbot.service.ChatbotService;
 import com.tharun.chatbot.service.EmailEscalationService;
+import com.tharun.chatbot.service.PortfolioDatabaseService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -39,7 +40,8 @@ class ChatbotServiceTest {
                 factory.getBeanProvider(ChatLogRepository.class),
                 factory.getBeanProvider(UnansweredQuestionRepository.class),
                 mailService,
-                ragService
+                ragService,
+                factory.getBeanProvider(PortfolioDatabaseService.class)
         );
     }
 

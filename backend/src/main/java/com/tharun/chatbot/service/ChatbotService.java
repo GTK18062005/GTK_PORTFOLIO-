@@ -46,6 +46,7 @@ public class ChatbotService {
     private final ObjectProvider<UnansweredQuestionRepository> unansweredRepositoryProvider;
     private final EmailEscalationService emailEscalationService;
     private final RagService ragService;
+    private final ObjectProvider<PortfolioDatabaseService> portfolioDbProvider;
     private final Deque<ChatLogEntry> chatLogs = new ConcurrentLinkedDeque<>();
     private final Deque<UnansweredQuestionEntry> unansweredQueue = new ConcurrentLinkedDeque<>();
     private final AtomicInteger totalServed = new AtomicInteger(0);
@@ -71,13 +72,15 @@ public class ChatbotService {
             ObjectProvider<ChatLogRepository> chatLogRepositoryProvider,
             ObjectProvider<UnansweredQuestionRepository> unansweredRepositoryProvider,
             EmailEscalationService emailEscalationService,
-            RagService ragService
+            RagService ragService,
+            ObjectProvider<PortfolioDatabaseService> portfolioDbProvider
     ) {
         this.objectMapper = objectMapper;
         this.chatLogRepositoryProvider = chatLogRepositoryProvider;
         this.unansweredRepositoryProvider = unansweredRepositoryProvider;
         this.emailEscalationService = emailEscalationService;
         this.ragService = ragService;
+        this.portfolioDbProvider = portfolioDbProvider;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(8))
                 .build();
@@ -108,6 +111,10 @@ public class ChatbotService {
         info.put("totalConversations", totalServed.get());
         info.put("storedLogs", getRecentHistory().size());
         info.put("unansweredCount", getUnansweredQuestions().stream().filter(u -> "pending".equals(u.status())).count());
+        PortfolioDatabaseService dbService = portfolioDbProvider != null ? portfolioDbProvider.getIfAvailable() : null;
+        if (dbService != null) {
+            info.put("databaseTables", dbService.getTableCounts());
+        }
         info.put("uptimeSeconds", Duration.between(startedAt, Instant.now()).getSeconds());
         info.put("timestamp", Instant.now().toString());
         return info;
@@ -299,8 +306,17 @@ public class ChatbotService {
             return new ChatResponse(greet, "greeting", ragMode, false, List.of(), defaultSuggestions(), Instant.now().toString(), sessionId);
         }
 
-        // Step 3: Check Admin custom FAQ overrides synced from React
+        // Step 3: Check Admin custom FAQ overrides (prefer DB-stored profile customFaqs, fall back to request context)
         String customFaqAnswer = matchCustomFaq(request.message(), request.portfolioContext());
+        if (customFaqAnswer == null) {
+            PortfolioDatabaseService dbService = portfolioDbProvider != null ? portfolioDbProvider.getIfAvailable() : null;
+            if (dbService != null) {
+                Object botObj = dbService.getProfile().get("chatbot");
+                if (botObj instanceof Map<?, ?> botMap) {
+                    customFaqAnswer = matchCustomFaq(request.message(), Map.of("customFaqs", botMap.get("customFaqs") == null ? List.of() : botMap.get("customFaqs")));
+                }
+            }
+        }
         if (customFaqAnswer != null) {
             recordLog(sessionId, request.message(), customFaqAnswer, "custom-faq");
             return new ChatResponse(customFaqAnswer, "custom-faq", ragMode, false, retrieved, defaultSuggestions(), Instant.now().toString(), sessionId);

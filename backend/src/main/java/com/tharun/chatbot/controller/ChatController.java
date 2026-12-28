@@ -8,6 +8,7 @@ import com.tharun.chatbot.model.UnansweredQuestionEntry;
 import com.tharun.chatbot.rag.KnowledgeChunk;
 import com.tharun.chatbot.rag.RagService;
 import com.tharun.chatbot.rag.RetrievedChunk;
+import com.tharun.chatbot.service.AdminAuthService;
 import com.tharun.chatbot.service.ChatbotService;
 import com.tharun.chatbot.service.EmailEscalationService;
 import jakarta.validation.Valid;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,15 +32,18 @@ public class ChatController {
     private final ChatbotService chatbotService;
     private final EmailEscalationService emailEscalationService;
     private final RagService ragService;
+    private final AdminAuthService authService;
 
     public ChatController(
             ChatbotService chatbotService,
             EmailEscalationService emailEscalationService,
-            RagService ragService
+            RagService ragService,
+            AdminAuthService authService
     ) {
         this.chatbotService = chatbotService;
         this.emailEscalationService = emailEscalationService;
         this.ragService = ragService;
+        this.authService = authService;
     }
 
     @PostMapping
@@ -57,7 +62,12 @@ public class ChatController {
     }
 
     @DeleteMapping("/history")
-    public ResponseEntity<Map<String, String>> clearHistory() {
+    public ResponseEntity<Map<String, String>> clearHistory(
+            @RequestHeader(value = "Authorization", required = false) String authHeader
+    ) {
+        if (!authService.verifyToken(authHeader)) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
         chatbotService.clearHistory();
         return ResponseEntity.ok(Map.of("status", "cleared"));
     }
@@ -101,7 +111,13 @@ public class ChatController {
 
     @PostMapping("/rag/ingest")
     @SuppressWarnings("unchecked")
-    public ResponseEntity<KnowledgeChunk> ragIngest(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<KnowledgeChunk> ragIngest(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody Map<String, Object> body
+    ) {
+        if (!authService.verifyToken(authHeader)) {
+            return ResponseEntity.status(401).build();
+        }
         String category = String.valueOf(body.getOrDefault("category", "custom"));
         String title = String.valueOf(body.getOrDefault("title", "Custom Entry"));
         String content = String.valueOf(body.getOrDefault("content", ""));
@@ -115,7 +131,12 @@ public class ChatController {
     }
 
     @PostMapping("/rag/reindex")
-    public ResponseEntity<Map<String, Object>> ragReindex() {
+    public ResponseEntity<Map<String, Object>> ragReindex(
+            @RequestHeader(value = "Authorization", required = false) String authHeader
+    ) {
+        if (!authService.verifyToken(authHeader)) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
         return ResponseEntity.ok(ragService.reindexEmbeddings());
     }
 
@@ -128,9 +149,13 @@ public class ChatController {
 
     @PostMapping("/unanswered/{id}/resolve")
     public ResponseEntity<Map<String, Object>> resolveUnanswered(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
             @PathVariable String id,
             @RequestBody(required = false) Map<String, String> body
     ) {
+        if (!authService.verifyToken(authHeader)) {
+            return ResponseEntity.status(401).body(Map.of("resolved", false, "error", "Unauthorized"));
+        }
         String answer = body != null ? body.getOrDefault("answer", "") : "";
         String category = body != null ? body.getOrDefault("category", "faq") : "faq";
         String title = body != null ? body.getOrDefault("title", "Learned FAQ Answer") : "Learned FAQ Answer";
@@ -139,7 +164,13 @@ public class ChatController {
     }
 
     @DeleteMapping("/unanswered/{id}")
-    public ResponseEntity<Map<String, String>> deleteUnanswered(@PathVariable String id) {
+    public ResponseEntity<Map<String, String>> deleteUnanswered(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @PathVariable String id
+    ) {
+        if (!authService.verifyToken(authHeader)) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
         chatbotService.deleteUnansweredQuestion(id);
         return ResponseEntity.ok(Map.of("status", "deleted"));
     }

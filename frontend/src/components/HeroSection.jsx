@@ -123,6 +123,8 @@ export default function HeroSection() {
               <img
                 src={hero.portraitUrl}
                 alt={portfolio.brand.fullName || portfolio.brand.name}
+                decoding="async"
+                fetchPriority="high"
                 className="w-full h-full object-cover object-[50%_18%] scale-[1.18] select-none mix-blend-lighten"
                 style={{
                   maskImage:

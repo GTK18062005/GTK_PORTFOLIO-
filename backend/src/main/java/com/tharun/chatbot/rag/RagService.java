@@ -135,8 +135,11 @@ public class RagService {
 
         // Preserve non-dynamic chunks (coding-journey, leadership-sports, certifications, achievements, custom-*)
         boolean hasProjects = portfolio.get("projects") instanceof List<?>;
+        boolean hasAdditional = portfolio.get("additionalProjects") instanceof List<?>;
         boolean hasSkills = portfolio.get("skills") instanceof List<?>;
         boolean hasExp = portfolio.get("experience") instanceof List<?>;
+        boolean hasAchievements = portfolio.get("achievements") instanceof List<?>;
+        boolean hasCerts = portfolio.get("certifications") instanceof List<?>;
         boolean hasAbout = portfolio.get("about") instanceof Map<?, ?>;
         boolean hasSocials = portfolio.get("socials") instanceof Map<?, ?>;
 
@@ -148,8 +151,11 @@ public class RagService {
                     || existing.id().equals("faq-best-projects"))) {
                 continue;
             }
+            if (hasAdditional && existing.id().equals("additional-projects")) continue;
             if (hasSkills && existing.id().equals("skills-tech")) continue;
             if (hasExp && existing.id().equals("education")) continue;
+            if (hasAchievements && existing.id().equals("achievements-hackathons")) continue;
+            if (hasCerts && existing.id().equals("certifications")) continue;
             if (hasAbout && existing.id().equals("profile-overview")) continue;
             if ((hasSocials || hasAbout) && existing.id().equals("career-contact")) continue;
             next.add(existing);
@@ -303,6 +309,62 @@ public class RagService {
                         null
                 ));
             }
+        }
+
+        if (hasAdditional) {
+            List<?> list = (List<?>) portfolio.get("additionalProjects");
+            StringBuilder sb = new StringBuilder("Additional projects and explorations: ");
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> m) {
+                    sb.append(m.get("title")).append(" (").append(m.get("tech") == null ? "" : m.get("tech"))
+                            .append(") — ").append(m.get("description") == null ? "" : m.get("description")).append(". ");
+                }
+            }
+            next.add(new KnowledgeChunk(
+                    "additional-projects",
+                    "additional_projects",
+                    "Other GitHub Repositories & Smaller Projects",
+                    Map.of("count", String.valueOf(list.size()), "last_verified", today),
+                    sb.toString().trim(),
+                    null
+            ));
+        }
+
+        if (hasAchievements) {
+            List<?> list = (List<?>) portfolio.get("achievements");
+            StringBuilder sb = new StringBuilder("Key achievements and leadership: ");
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> m) {
+                    sb.append(m.get("title")).append(" (").append(m.get("meta") == null ? "" : m.get("meta"))
+                            .append(") — ").append(m.get("description") == null ? "" : m.get("description")).append(". ");
+                }
+            }
+            next.add(new KnowledgeChunk(
+                    "achievements-hackathons",
+                    "achievements",
+                    "Achievements, Hackathons & Leadership",
+                    Map.of("count", String.valueOf(list.size()), "last_verified", today),
+                    sb.toString().trim(),
+                    null
+            ));
+        }
+
+        if (hasCerts) {
+            List<?> list = (List<?>) portfolio.get("certifications");
+            List<String> items = new ArrayList<>();
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> m) {
+                    items.add(m.get("title") + " (" + m.get("issuer") + ")");
+                }
+            }
+            next.add(new KnowledgeChunk(
+                    "certifications",
+                    "certifications",
+                    "Certifications",
+                    Map.of("count", String.valueOf(list.size()), "last_verified", today),
+                    "My documented certifications include: " + String.join(", ", items) + ".",
+                    null
+            ));
         }
 
         chunks.clear();
